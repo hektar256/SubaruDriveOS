@@ -1,67 +1,100 @@
 #!/usr/bin/env bash
-# Run as one Bash process from android-emulator-runner's script input.
+# Android emulator smoke test. Keep this as a separate Bash file so the
+# emulator-runner action never splits a compound shell statement.
 set -uo pipefail
 
 API_LEVEL="${1:-unknown}"
+PACKAGE="com.subarudrive.os"
+ACTIVITY="$PACKAGE/.MainActivity"
 LOG_DIR="$GITHUB_WORKSPACE/emulator-logs"
 mkdir -p "$LOG_DIR"
 
 echo "===== Android emulator validation (API $API_LEVEL) ====="
 adb wait-for-device
-for attempt in $(seq 1 60); do
+
+BOOT_STATE=""
+for attempt in $(seq 1 90); do
   BOOT_STATE="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
-  if [ "$BOOT_STATE" = "1" ]; then
-    break
-  fi
+  if [ "$BOOT_STATE" = "1" ]; then break; fi
   sleep 2
 done
-if [ "${BOOT_STATE:-}" != "1" ]; then
-  echo "ERROR: Android emulator did not report boot_completed=1."
-  adb devices -l > "$LOG_DIR/api${API_LEVEL}-devices.txt" 2>&1
+if [ "$BOOT_STATE" != "1" ]; then
+  echo "ERROR: Emulator did not finish booting."
+  adb devices -l > "$LOG_DIR/api${API_LEVEL}-devices.txt" 2>&1 || true
   adb logcat -d -v threadtime > "$LOG_DIR/api${API_LEVEL}-logcat.txt" 2>&1 || true
   exit 1
 fi
 
-adb shell getprop > "$LOG_DIR/api${API_LEVEL}-getprop.txt" 2>&1
-adb shell pm list packages > "$LOG_DIR/api${API_LEVEL}-packages-before.txt" 2>&1
+adb shell getprop > "$LOG_DIR/api${API_LEVEL}-getprop.txt" 2>&1 || true
+adb logcat -c
 
 APK="$(find "$GITHUB_WORKSPACE/extracted" -type f -name 'app-debug.apk' -print -quit)"
 if [ -z "$APK" ] || [ ! -s "$APK" ]; then
   echo "ERROR: Debug APK not found under $GITHUB_WORKSPACE/extracted"
-  find "$GITHUB_WORKSPACE/extracted" -type f -name '*.apk' -print > "$LOG_DIR/api${API_LEVEL}-apk-search.txt" 2>&1
+  find "$GITHUB_WORKSPACE/extracted" -type f -name '*.apk' -print > "$LOG_DIR/api${API_LEVEL}-apk-search.txt" 2>&1 || true
   exit 2
 fi
 
 echo "Installing APK: $APK"
-adb logcat -c
-adb install -r "$APK" > "$LOG_DIR/api${API_LEVEL}-install.txt" 2>&1
-INSTALL_STATUS=$?
-cat "$LOG_DIR/api${API_LEVEL}-install.txt"
-if [ "$INSTALL_STATUS" -ne 0 ]; then
-  echo "ERROR: APK installation failed (exit $INSTALL_STATUS)."
+if ! adb install -r "$APK" > "$LOG_DIR/api${API_LEVEL}-install.txt" 2>&1; then
+  cat "$LOG_DIR/api${API_LEVEL}-install.txt"
   adb logcat -d -v threadtime > "$LOG_DIR/api${API_LEVEL}-logcat.txt" 2>&1 || true
-  exit "$INSTALL_STATUS"
+  echo "ERROR: APK installation failed."
+  exit 3
+fi
+cat "$LOG_DIR/api${API_LEVEL}-install.txt"
+
+# Package Manager can take a moment after streamed install to publish all
+# activity resolver entries. Confirm the actual component before launching.
+PACKAGE_READY=0
+for attempt in $(seq 1 15); do
+  if adb shell dumpsys package "$PACKAGE" 2>/dev/null | grep -Fq "$ACTIVITY"; then
+    PACKAGE_READY=1
+    break
+  fi
+  sleep 1
+done
+if [ "$PACKAGE_READY" -ne 1 ]; then
+  echo "ERROR: Installed package does not expose $ACTIVITY."
+  adb shell dumpsys package "$PACKAGE" > "$LOG_DIR/api${API_LEVEL}-package.txt" 2>&1 || true
+  adb logcat -d -v threadtime > "$LOG_DIR/api${API_LEVEL}-logcat.txt" 2>&1 || true
+  exit 4
 fi
 
-adb shell am force-stop com.subarudrive.os >/dev/null 2>&1 || true
-adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.subarudrive.os > "$LOG_DIR/api${API_LEVEL}-launch.txt" 2>&1
-START_STATUS=$?
-cat "$LOG_DIR/api${API_LEVEL}-launch.txt"
-sleep 12
+adb shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+LAUNCH_OK=0
+for attempt in $(seq 1 5); do
+  adb shell am start -W -n "$ACTIVITY" > "$LOG_DIR/api${API_LEVEL}-launch.txt" 2>&1 || true
+  cat "$LOG_DIR/api${API_LEVEL}-launch.txt"
+  if grep -Eq 'Status: ok|Starting: Intent' "$LOG_DIR/api${API_LEVEL}-launch.txt" && ! grep -q '^Error:' "$LOG_DIR/api${API_LEVEL}-launch.txt"; then
+    LAUNCH_OK=1
+    break
+  fi
+  sleep 2
+done
 
-adb shell pidof com.subarudrive.os > "$LOG_DIR/api${API_LEVEL}-process.txt" 2>&1
-PID_STATUS=$?
+# Give Activity.onCreate and first render time to complete, then verify process.
+sleep 8
+PID=""
+for attempt in $(seq 1 10); do
+  PID="$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')"
+  if [ -n "$PID" ]; then break; fi
+  sleep 1
+done
+
+adb shell dumpsys package "$PACKAGE" > "$LOG_DIR/api${API_LEVEL}-package.txt" 2>&1 || true
 adb shell dumpsys activity activities > "$LOG_DIR/api${API_LEVEL}-activities.txt" 2>&1 || true
-adb shell dumpsys package com.subarudrive.os > "$LOG_DIR/api${API_LEVEL}-package.txt" 2>&1 || true
 adb logcat -d -v threadtime > "$LOG_DIR/api${API_LEVEL}-logcat.txt" 2>&1 || true
 adb exec-out screencap -p > "$LOG_DIR/api${API_LEVEL}-screen.png" 2>/dev/null || true
+printf '%s\n' "$PID" > "$LOG_DIR/api${API_LEVEL}-process.txt"
 
-if [ "$START_STATUS" -ne 0 ] || [ "$PID_STATUS" -ne 0 ] || [ ! -s "$LOG_DIR/api${API_LEVEL}-process.txt" ]; then
-  echo "ERROR: App did not remain running after launch."
-  echo "Install status: $INSTALL_STATUS; launch status: $START_STATUS; process status: $PID_STATUS"
-  grep -E -i 'FATAL EXCEPTION|AndroidRuntime|Fatal signal|Process: com\.subarudrive\.os|Exception' "$LOG_DIR/api${API_LEVEL}-logcat.txt" | tail -n 100 || true
-  exit 1
+if [ "$LAUNCH_OK" -ne 1 ] || [ -z "$PID" ]; then
+  echo "ERROR: MainActivity failed to launch or app process did not remain alive."
+  echo "----- launch output -----"
+  cat "$LOG_DIR/api${API_LEVEL}-launch.txt" || true
+  echo "----- app crash lines -----"
+  grep -E -i 'FATAL EXCEPTION|AndroidRuntime|Fatal signal|Process: com\.subarudrive\.os|com\.subarudrive\.os.*(Exception|Error)' "$LOG_DIR/api${API_LEVEL}-logcat.txt" | tail -n 120 || true
+  exit 5
 fi
 
-echo "PASS: APK installed and com.subarudrive.os remained running on API $API_LEVEL."
-cat "$LOG_DIR/api${API_LEVEL}-process.txt"
+echo "PASS: $ACTIVITY launched and process $PID remained alive on API $API_LEVEL."
