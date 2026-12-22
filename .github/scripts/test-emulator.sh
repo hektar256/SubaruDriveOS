@@ -142,12 +142,13 @@ PY
   adb shell input tap "$CLOCK_X" "$CLOCK_Y"
   sleep 1
   adb exec-out screencap -p > "$LOG_DIR/api${API_LEVEL}-clock.png" 2>/dev/null || true
-  if command -v tesseract >/dev/null 2>&1; then
-    tesseract "$LOG_DIR/api${API_LEVEL}-clock.png" "$LOG_DIR/api${API_LEVEL}-clock-ocr" 2>/dev/null || true
-    grep -Eiq 'Clock format' "$LOG_DIR/api${API_LEVEL}-clock-ocr.txt" || { echo "ERROR: Clock dialog did not open on API $API_LEVEL"; exit 9; }
-    grep -Eiq '12.hour' "$LOG_DIR/api${API_LEVEL}-clock-ocr.txt" || { echo "ERROR: 12-hour option missing on API $API_LEVEL"; exit 9; }
-    grep -Eiq '24.hour' "$LOG_DIR/api${API_LEVEL}-clock-ocr.txt" || { echo "ERROR: 24-hour option missing on API $API_LEVEL"; exit 9; }
-  fi
+  # Validate the dialog through Android's accessibility hierarchy. OCR can
+  # miss the centered dialog text on landscape screenshots even when visible.
+  adb shell uiautomator dump /sdcard/clock-window.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/clock-window.xml > "$LOG_DIR/api${API_LEVEL}-clock-ui.xml" 2>&1 || true
+  grep -Eiq 'Clock format' "$LOG_DIR/api${API_LEVEL}-clock-ui.xml" || { echo "ERROR: Clock dialog did not open on API $API_LEVEL"; exit 9; }
+  grep -Eiq '12-hour' "$LOG_DIR/api${API_LEVEL}-clock-ui.xml" || { echo "ERROR: 12-hour option missing on API $API_LEVEL"; exit 9; }
+  grep -Eiq '24-hour' "$LOG_DIR/api${API_LEVEL}-clock-ui.xml" || { echo "ERROR: 24-hour option missing on API $API_LEVEL"; exit 9; }
   adb shell input keyevent 4
   sleep 1
 fi
