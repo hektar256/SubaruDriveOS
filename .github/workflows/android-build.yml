@@ -228,6 +228,36 @@ jobs:
           loc_anchor = '    override fun onLocationChanged(location: Location) {\n        checkDailyTripRollover()'
           source = source.replace(loc_anchor, loc_anchor + '''
                   if (location.hasBearing() && location.bearing.isFinite()) dash.setBearing(location.bearing)''', 1)
+          # Re-attempt GPS registration after the first resumed frame. Some newer
+          # Android emulator builds complete Activity resume before the view/permission
+          # transition has settled; this retry is idempotent via locationUpdatesRegistered.
+          source, n = re.subn(
+              r'(override fun onResume\\(\\) \\{\\n\\s*super\\.onResume\\(\\)\\n\\s*if \\(hasLocationPermission\\(\\)\\) \\{\\n\\s*requestLocation\\(\\)\\n\\s*\\})',
+              r'\\1\\n        window.decorView.postDelayed({ if (hasLocationPermission()) requestLocation() }, 1500L)',
+              source, count=1
+          )
+          if n != 1:
+              raise SystemExit("Could not add resumed GPS registration retry")
+          source = source.replace(
+              '        val coarseGranted = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED',
+              '        val coarseGranted = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED\\n        android.util.Log.i("MySubaruGPS", "requestLocation fine=$fineGranted coarse=$coarseGranted api=$\\{Build.VERSION.SDK_INT}")',
+              1
+          )
+          source = source.replace(
+              '                locationUpdatesRegistered = true',
+              '                locationUpdatesRegistered = true\\n                android.util.Log.i("MySubaruGPS", "registered provider=$provider")',
+              1
+          )
+          source = source.replace(
+              '        } catch (_: SecurityException) {\\n            setStatus("LOCATION PERMISSION REQUIRED")',
+              '        } catch (e: SecurityException) {\\n            android.util.Log.e("MySubaruGPS", "location permission failure", e)\\n            setStatus("LOCATION PERMISSION REQUIRED")',
+              1
+          )
+          source = source.replace(
+              '        } catch (_: Exception) {\\n            setStatus("GPS UNAVAILABLE")',
+              '        } catch (e: Exception) {\\n            android.util.Log.e("MySubaruGPS", "location registration failure", e)\\n            setStatus("GPS UNAVAILABLE")',
+              1
+          )
           source_path.write_text(source)
 
           # Android 11+ package visibility: expose only launcher activities needed by the app drawer.
