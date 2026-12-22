@@ -40,6 +40,10 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Enable AndroidX for the extracted project
+        run: |
+          printf "android.useAndroidX=true\\nandroid.enableJetifier=true\\n" >> "$PROJECT_DIR/gradle.properties"
+
       - name: Build debug APK from v2
         run: |
           set -euo pipefail
