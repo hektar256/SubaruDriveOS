@@ -59,7 +59,7 @@ jobs:
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp" android:height="108dp"
               android:viewportWidth="512" android:viewportHeight="512">
-              <path android:fillColor="#050A14" android:pathData="M0,0h512v512h-512z"/>
+              <path android:fillColor="#050A14" android:pathData="M64,0h384a64,64 0,0 1,64 64v384a64,64 0,0 1,-64 64h-384a64,64 0,0 1,-64 -64v-384a64,64 0,0 1,64 -64z"/>
               <path android:fillColor="#07172B" android:pathData="M256,20a236,236 0,1 0,0 472a236,236 0,1 0,0 -472"/>
               <path android:fillColor="#00000000" android:strokeColor="#073D82" android:strokeWidth="22" android:pathData="M256,44a212,212 0,1 0,0 424a212,212 0,1 0,0 -424"/>
               <path android:fillColor="#00000000" android:strokeColor="#00AFFF" android:strokeWidth="9" android:pathData="M256,61a195,195 0,1 0,0 390a195,195 0,1 0,0 -390"/>
