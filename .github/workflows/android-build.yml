@@ -111,31 +111,7 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048
           disable-linux-hw-accel: false
-          script: |
-            set +e
-            mkdir -p "$GITHUB_WORKSPACE/emulator-logs"
-            APK="$(find "$GITHUB_WORKSPACE/extracted" -type f -path "*/app/build/outputs/apk/debug/app-debug.apk" -print -quit)"
-            if [ -z "$APK" ] || [ ! -s "$APK" ]; then
-              echo "ERROR: APK not found under $GITHUB_WORKSPACE/extracted"
-              find "$GITHUB_WORKSPACE/extracted" -type f -name "*.apk" -print
-              exit 2
-            fi
-            echo "Installing APK: $APK"
-            adb logcat -c
-            adb install -r "$APK"
-            INSTALL_STATUS=$?
-            adb shell am start -W -n com.subarudrive.os/.MainActivity
-            START_STATUS=$?
-            sleep 15
-            adb shell pidof com.subarudrive.os > "$GITHUB_WORKSPACE/emulator-logs/api29-process.txt"
-            PID_STATUS=$?
-            adb logcat -d -v threadtime > "$GITHUB_WORKSPACE/emulator-logs/api29-logcat.txt"
-            adb exec-out screencap -p > "$GITHUB_WORKSPACE/emulator-logs/api29-screen.png"
-            if [ "$INSTALL_STATUS" -ne 0 ] || [ "$START_STATUS" -ne 0 ] || [ "$PID_STATUS" -ne 0 ]; then
-              echo "Android 10 launch test failed. See api29-logcat.txt."
-              exit 1
-            fi
-            echo "Android 10 launch test passed; app process remained alive."
+          script: bash "$GITHUB_WORKSPACE/.github/scripts/test-emulator.sh" 29
 
       - name: Test on Android 15 emulator (API 35)
         uses: ReactiveCircus/android-emulator-runner@v2
@@ -147,31 +123,7 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048
           disable-linux-hw-accel: false
-          script: |
-            set +e
-            mkdir -p "$GITHUB_WORKSPACE/emulator-logs"
-            APK="$(find "$GITHUB_WORKSPACE/extracted" -type f -path "*/app/build/outputs/apk/debug/app-debug.apk" -print -quit)"
-            if [ -z "$APK" ] || [ ! -s "$APK" ]; then
-              echo "ERROR: APK not found under $GITHUB_WORKSPACE/extracted"
-              find "$GITHUB_WORKSPACE/extracted" -type f -name "*.apk" -print
-              exit 2
-            fi
-            echo "Installing APK: $APK"
-            adb logcat -c
-            adb install -r "$APK"
-            INSTALL_STATUS=$?
-            adb shell am start -W -n com.subarudrive.os/.MainActivity
-            START_STATUS=$?
-            sleep 15
-            adb shell pidof com.subarudrive.os > "$GITHUB_WORKSPACE/emulator-logs/api35-process.txt"
-            PID_STATUS=$?
-            adb logcat -d -v threadtime > "$GITHUB_WORKSPACE/emulator-logs/api35-logcat.txt"
-            adb exec-out screencap -p > "$GITHUB_WORKSPACE/emulator-logs/api35-screen.png"
-            if [ "$INSTALL_STATUS" -ne 0 ] || [ "$START_STATUS" -ne 0 ] || [ "$PID_STATUS" -ne 0 ]; then
-              echo "Android 15 launch test failed. See api35-logcat.txt."
-              exit 1
-            fi
-            echo "Android 15 launch test passed; app process remained alive."
+          script: bash "$GITHUB_WORKSPACE/.github/scripts/test-emulator.sh" 35
 
       - name: Upload APK and emulator diagnostics
         if: always()
