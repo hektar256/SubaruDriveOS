@@ -110,6 +110,12 @@ SCREEN_SIZE="$(adb shell wm size 2>/dev/null | awk -F": " '/Physical size/ {prin
 SCREEN_W="${SCREEN_SIZE%x*}"
 SCREEN_H="${SCREEN_SIZE#*x}"
 if [[ "$SCREEN_W" =~ ^[0-9]+$ && "$SCREEN_H" =~ ^[0-9]+$ ]]; then
+  # The app is forced to landscape. wm size can still report portrait-natural
+  # dimensions, while screenshots/input coordinates use the rotated display.
+  # Match the active landscape display before applying DashboardView's transform.
+  if [ "$SCREEN_W" -lt "$SCREEN_H" ]; then
+    SWAP="$SCREEN_W"; SCREEN_W="$SCREEN_H"; SCREEN_H="$SWAP"
+  fi
   # Map taps through DashboardView's centered 1600x900 canvas transform.
   # Fixed percentages miss the controls on portrait emulators.
   read -r DRAWER_X TAP_Y CLOCK_X CLOCK_Y < <(python3 - "$SCREEN_W" "$SCREEN_H" <<'PY'
@@ -133,7 +139,6 @@ PY
   fi
   adb shell input keyevent 4
   sleep 1
-  CLOCK_X=$((SCREEN_W * 922 / 1000))
   adb shell input tap "$CLOCK_X" "$CLOCK_Y"
   sleep 1
   adb exec-out screencap -p > "$LOG_DIR/api${API_LEVEL}-clock.png" 2>/dev/null || true
