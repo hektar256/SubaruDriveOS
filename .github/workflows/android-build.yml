@@ -112,14 +112,15 @@ jobs:
           sed -i '/if (location.hasBearing() && location.bearing.isFinite()) {/,/^[[:space:]]*}/d' "$SOURCE_FILE"
           python3 - "$SOURCE_FILE" <<'PY'
           from pathlib import Path
+          import re
           import sys
           path = Path(sys.argv[1])
           source = path.read_text()
-          needle = "    override fun onLocationChanged(location: Location) {\\n        lastGpsUpdateMs = SystemClock.elapsedRealtime()"
-          replacement = needle + "\\n        if (location.hasBearing() && location.bearing.isFinite()) {\\n            dash.setBearing(location.bearing)\\n        }"
-          if needle not in source:
-              raise SystemExit("Could not find onLocationChanged insertion point for compass bearing fix")
-          source = source.replace(needle, replacement, 1)
+          pattern = r'(^[ \\t]*override fun onLocationChanged\\(location: Location\\) \\{\\n)'
+          insertion = r'\\1        if (location.hasBearing() && location.bearing.isFinite()) {\\n            dash.setBearing(location.bearing)\\n        }\\n'
+          source, count = re.subn(pattern, insertion, source, count=1, flags=re.MULTILINE)
+          if count != 1:
+              raise SystemExit("Could not find onLocationChanged method to restore compass bearing update")
           path.write_text(source)
           PY
           sed -i 's/\.isClosed/\.isConnected/g' "$SOURCE_FILE"
