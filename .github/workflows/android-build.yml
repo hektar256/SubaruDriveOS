@@ -39,9 +39,10 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APK
-        run: |
-          cd "$PROJECT_DIR"
-          gradle --no-daemon assembleDebug
+  run: |
+    sed -i 's/\.isClosed/\.isConnected/g' "$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt"
+    cd "$PROJECT_DIR"
+    gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
