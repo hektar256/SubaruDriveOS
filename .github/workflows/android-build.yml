@@ -21,23 +21,6 @@ jobs:
           PROJECT_DIR=$(dirname "$(find extracted -name settings.gradle -print -quit)")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Diagnostic - print Android source and configuration
-        run: |
-          echo "===== PROJECT DIRECTORY ====="
-          echo "$PROJECT_DIR"
-          echo "===== KOTLIN SOURCE FILES ====="
-          find "$PROJECT_DIR/app/src/main/java" -type f -name '*.kt' -print
-          echo "===== MainActivity.kt (lines 1-220) ====="
-          nl -ba "$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt" | sed -n '1,220p'
-          echo "===== DashboardView.kt ====="
-          nl -ba "$PROJECT_DIR/app/src/main/java/com/subarudrive/os/DashboardView.kt" | sed -n '1,260p'
-          echo "===== app/build.gradle ====="
-          nl -ba "$PROJECT_DIR/app/build.gradle" | sed -n '1,220p'
-          echo "===== AndroidManifest.xml ====="
-          nl -ba "$PROJECT_DIR/app/src/main/AndroidManifest.xml" | sed -n '1,220p'
-          echo "===== settings.gradle ====="
-          nl -ba "$PROJECT_DIR/settings.gradle" | sed -n '1,160p'
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -54,6 +37,51 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Harden startup and install launcher icon
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_FILE="$PROJECT_DIR/app/src/main/java/com/subarudrive/os/DashboardView.kt"
+          MANIFEST="$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          RES="$PROJECT_DIR/app/src/main/res"
+          echo "===== Packaged font and drawable assets ====="
+          find "$PROJECT_DIR/app/src/main/assets" "$RES" -maxdepth 3 -type f 2>/dev/null | sort || true
+
+          # Never let an absent optional font asset crash the Activity during view construction.
+          sed -i 's/Typeface.createFromAsset(context.assets, "bold.ttf")/Typeface.create("sans-serif-condensed", Typeface.BOLD)/' "$SOURCE_FILE"
+          sed -i 's/Typeface.createFromAsset(context.assets, "semi.ttf")/Typeface.create("sans-serif", Typeface.NORMAL)/' "$SOURCE_FILE"
+
+          mkdir -p "$RES/drawable"
+          cat > "$RES/drawable/ic_launcher.xml" <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="512" android:viewportHeight="512">
+              <path android:fillColor="#050A14" android:pathData="M0,0h512v512h-512z"/>
+              <path android:fillColor="#07172B" android:pathData="M256,20a236,236 0,1 0,0 472a236,236 0,1 0,0 -472"/>
+              <path android:fillColor="#00000000" android:strokeColor="#073D82" android:strokeWidth="22" android:pathData="M256,44a212,212 0,1 0,0 424a212,212 0,1 0,0 -424"/>
+              <path android:fillColor="#00000000" android:strokeColor="#00AFFF" android:strokeWidth="9" android:pathData="M256,61a195,195 0,1 0,0 390a195,195 0,1 0,0 -390"/>
+              <path android:fillColor="#00000000" android:strokeColor="#C6EFFF" android:strokeWidth="7" android:pathData="M112,352A170,170 0,0 1,400 160"/>
+              <path android:fillColor="#00000000" android:strokeColor="#087CFF" android:strokeWidth="18" android:strokeLineCap="round" android:pathData="M105,335A170,170 0,0 1,407 177"/>
+              <path android:fillColor="#00C8FF" android:pathData="M246,273L383,147L269,291z"/>
+              <path android:fillColor="#EAFBFF" android:pathData="M253,273L376,157L264,286z"/>
+              <path android:fillColor="#B9D9F4" android:pathData="M256,224a32,32 0,1 0,0 64a32,32 0,1 0,0 -64"/>
+              <path android:fillColor="#07172B" android:pathData="M256,235a21,21 0,1 0,0 42a21,21 0,1 0,0 -42"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M145,155l8,-28 8,28 28,8 -28,8 -8,28 -8,-28 -28,-8z"/>
+              <path android:fillColor="#BFEFFF" android:pathData="M218,120l5,-17 5,17 17,5 -17,5 -5,17 -5,-17 -17,-5z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M286,142l5,-16 5,16 16,5 -16,5 -5,16 -5,-16 -16,-5z"/>
+              <path android:fillColor="#00AFFF" android:pathData="M354,112l4,-13 4,13 13,4 -13,4 -4,13 -4,-13 -13,-4z"/>
+              <path android:fillColor="#00000000" android:strokeColor="#8BCFFF" android:strokeWidth="5" android:pathData="M94,390Q256,451 418,390"/>
+          </vector>
+          EOF
+
+          # Attach the icon to the installed app's launcher entry.
+          sed -i 's/android:label="SUBARU DRIVE OS" android:usesCleartextTraffic="false"/android:label="SUBARU DRIVE OS" android:icon="@drawable\/ic_launcher" android:usesCleartextTraffic="false"/' "$MANIFEST"
+
+          echo "===== Startup hardening applied ====="
+          grep -n 'Typeface.create\|Typeface.createFromAsset' "$SOURCE_FILE"
+          grep -n '<application' "$MANIFEST"
+          test -f "$RES/drawable/ic_launcher.xml"
 
       - name: Build APK
         run: |
