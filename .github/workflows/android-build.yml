@@ -240,7 +240,7 @@ jobs:
               raise SystemExit("Could not add resumed GPS registration retry")
           source = source.replace(
               '        val coarseGranted = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED',
-              '        val coarseGranted = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED\\n        android.util.Log.i("MySubaruGPS", "requestLocation fine=$fineGranted coarse=$coarseGranted api=$\\{Build.VERSION.SDK_INT}")',
+              '        val coarseGranted = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED\\n        android.util.Log.i("MySubaruGPS", "requestLocation fine=$fineGranted coarse=$coarseGranted api=" + Build.VERSION.SDK_INT)',
               1
           )
           source = source.replace(
