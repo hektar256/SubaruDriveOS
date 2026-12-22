@@ -44,11 +44,28 @@ jobs:
         run: |
           printf "android.useAndroidX=true\\nandroid.enableJetifier=true\\n" >> "$PROJECT_DIR/gradle.properties"
 
+      - name: Configure Maven Central mirror and retry build
+        run: |
+          cat > "$RUNNER_TEMP/maven-mirror.gradle" <<'EOF'
+          allprojects {
+            repositories {
+              maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
+            }
+          }
+          EOF
+
       - name: Build debug APK from v2
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace clean assembleDebug
+          for attempt in 1 2 3; do
+            echo "Build attempt $attempt of 3"
+            if gradle --no-daemon --stacktrace --init-script "$RUNNER_TEMP/maven-mirror.gradle" clean assembleDebug; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 20))
+          done
           test -s app/build/outputs/apk/debug/app-debug.apk
 
       - name: Smoke test on Android 15 emulator
