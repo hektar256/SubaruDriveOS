@@ -68,6 +68,14 @@ if [ "$PACKAGE_READY" -ne 1 ]; then
   exit 4
 fi
 
+# Grant runtime permissions in the emulator so first-run system dialogs do not
+# cover the dashboard and the GPS feature can actually be exercised.
+for permission in android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION; do
+  adb shell pm grant "$PACKAGE" "$permission" >/dev/null 2>&1 || true
+done
+adb shell settings put secure location_mode 3 >/dev/null 2>&1 || true
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+
 adb shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
 LAUNCH_OK=0
 for attempt in $(seq 1 5); do
@@ -79,14 +87,6 @@ for attempt in $(seq 1 5); do
   fi
   sleep 2
 done
-
-# Grant runtime permissions in the emulator so first-run system dialogs do not
-# cover the dashboard and the GPS feature can actually be exercised.
-for permission in android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION; do
-  adb shell pm grant "$PACKAGE" "$permission" >/dev/null 2>&1 || true
-done
-adb shell settings put secure location_mode 3 >/dev/null 2>&1 || true
-adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 
 # Exercise GPS with two simulated fixes roughly 220 metres apart. This is
 # a functional probe, not just an activity-start smoke test.
@@ -131,3 +131,22 @@ if [ "$LAUNCH_OK" -ne 1 ] || [ -z "$PID" ]; then
 fi
 
 echo "PASS: $ACTIVITY launched and process $PID remained alive on API $API_LEVEL."
+
+# Confirm the app can be force-stopped and launched again without crashing.
+adb shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACTIVITY" > "$LOG_DIR/api${API_LEVEL}-relaunch.txt" 2>&1 || true
+sleep 5
+RELAUNCH_PID="$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\\r')"
+printf '%s\\n' "$RELAUNCH_PID" > "$LOG_DIR/api${API_LEVEL}-relaunch-process.txt"
+if [ -z "$RELAUNCH_PID" ]; then
+  echo "ERROR: App did not survive a force-stop and relaunch on API $API_LEVEL."
+  adb logcat -d -v threadtime > "$LOG_DIR/api${API_LEVEL}-logcat.txt" 2>&1 || true
+  exit 7
+fi
+adb logcat -d -v threadtime > "$LOG_DIR/api${API_LEVEL}-logcat.txt" 2>&1 || true
+echo "PASS: App survived force-stop and relaunch on API $API_LEVEL."
+
+if [ -s "$LOG_DIR/api${API_LEVEL}-screen-ocr.txt" ]; then
+  echo "----- Dashboard OCR after simulated GPS movement -----"
+  cat "$LOG_DIR/api${API_LEVEL}-screen-ocr.txt"
+fi
