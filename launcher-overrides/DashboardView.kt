@@ -71,7 +71,7 @@ class DashboardView(context: Context) : View(context) {
         round(canvas,1210f,110f,1545f,270f,22f,panel,0xFF263E59.toInt());txt(canvas,"WEATHER",1240f,150f,16f,muted,true)
         txt(canvas,temp?.let{String.format(Locale.US,"%.0f°",it)}?:"--°",1240f,218f,54f,white,true)
         txt(canvas,when(weather){0,1,2->"Clear";45,48->"Fog";51,53,55,61,63,65->"Rain";95,96,99->"Storm";else->"Current conditions"},1243f,248f,18f,muted)
-        txt(canvas,"UNIT  "+(volts?.let{String.format(Locale.US,"%.1fV",it)}?:"--.-V"),1243f,278f,15f,blue,true)
+        txt(canvas,"DEVICE BATTERY  "+(volts?.let{String.format(Locale.US,"%.1fV",it)}?:"--.-V"),1243f,278f,15f,blue,true)
         round(canvas,55f,310f,390f,470f,22f,panel,0xFF263E59.toInt());txt(canvas,"TRIP METER",84f,354f,17f,muted,true)
         txt(canvas,String.format(Locale.US,"%.1f",trip),84f,420f,57f,white,true);txt(canvas,"KM TODAY",88f,449f,16f,blue,true);line(canvas,85f,465f,355f,465f,0xFF263B52.toInt())
         txt(canvas,"ODOMETER",84f,502f,16f,muted,true);txt(canvas,String.format(Locale.US,"%.1f km",odo?:0.0),84f,544f,27f,white,true);txt(canvas,"DAILY RESET  •  04:00 AM",84f,578f,14f,muted)
