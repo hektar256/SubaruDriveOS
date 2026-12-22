@@ -42,7 +42,7 @@ jobs:
 
       - name: Enable AndroidX for the extracted project
         run: |
-          printf "android.useAndroidX=true\\nandroid.enableJetifier=true\\n" >> "$PROJECT_DIR/gradle.properties"
+          printf "android.useAndroidX=true\nandroid.enableJetifier=true\n" >> "$PROJECT_DIR/gradle.properties"
 
       - name: Configure Maven Central mirror
         run: |
