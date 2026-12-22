@@ -88,7 +88,7 @@ jobs:
           SOURCE_FILE="$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt"
           # WindowInsetsController is only available after setContentView creates the decor view.
           # Remove the premature onCreate call, then apply immersive mode after the dashboard is attached.
-          sed -i '/^[[:space:]]*applyImmersiveMode()[[:space:]]*$/d; /setContentView(dash)/a\\        applyImmersiveMode()' "$SOURCE_FILE"
+          sed -i '/^[[:space:]]*applyImmersiveMode()[[:space:]]*$/d; /setContentView(dash)/a\        applyImmersiveMode()' "$SOURCE_FILE"
           grep -n -A2 -B2 'setContentView(dash)' "$SOURCE_FILE"
           if grep -n -B5 'applyImmersiveMode()' "$SOURCE_FILE" | grep -q 'onCreate'; then
             echo "Immersive mode still appears before content view"
