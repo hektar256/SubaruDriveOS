@@ -26,6 +26,13 @@ if [ "$BOOT_STATE" != "1" ]; then
 fi
 
 adb shell getprop > "$LOG_DIR/api${API_LEVEL}-getprop.txt" 2>&1 || true
+ACTUAL_API="$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')"
+echo "Expected Android API: $API_LEVEL"
+echo "Actual Android API:   $ACTUAL_API"
+if [ "$ACTUAL_API" != "$API_LEVEL" ]; then
+  echo "ERROR: Emulator booted Android API $ACTUAL_API, not the requested API $API_LEVEL."
+  exit 6
+fi
 adb logcat -c
 
 APK="$(find "$GITHUB_WORKSPACE/extracted" -type f -name 'app-debug.apk' -print -quit)"
