@@ -137,6 +137,11 @@ fi
 
 # Save evidence for GPS, trip-meter and dashboard review.
 adb shell dumpsys location > "$LOG_DIR/api${API_LEVEL}-location.txt" 2>&1 || true
+if ! grep -Fq "$PACKAGE" "$LOG_DIR/api${API_LEVEL}-location.txt"; then
+  echo "ERROR: App did not register a location listener on API $API_LEVEL."
+  adb logcat -d -v threadtime | grep -F "MySubaruGPS" | tail -n 80 || true
+  exit 10
+fi
 adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
 adb shell cat /sdcard/window.xml > "$LOG_DIR/api${API_LEVEL}-ui.xml" 2>&1 || true
 adb exec-out screencap -p > "$LOG_DIR/api${API_LEVEL}-screen.png" 2>/dev/null || true
