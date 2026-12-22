@@ -45,7 +45,7 @@ class AppDrawerDialog(private val context:Context) {
         val title=TextView(context).apply{text="ALL APPS";textSize=21f;setTextColor(Color.WHITE);typeface=Typeface.DEFAULT_BOLD}
         count=TextView(context).apply{text="";textSize=13f;setTextColor(0xFF8FA7C2.toInt())}
         header.addView(title,LinearLayout.LayoutParams(0,dp(38),1f));header.addView(count);root.addView(header)
-        val search=EditText(context).apply{hint="Search installed apps";textSize=16f;setTextColor(Color.WHITE);setHintTextColor(0xFF8094AB.toInt());singleLine=true;setPadding(dp(16),0,dp(16),0);background=tileBg(Color.rgb(16,29,46),0xFF29435E.toInt())}
+        val search=EditText(context).apply{hint="Search installed apps";textSize=16f;setTextColor(Color.WHITE);setHintTextColor(0xFF8094AB.toInt());isSingleLine=true;setPadding(dp(16),0,dp(16),0);background=tileBg(Color.rgb(16,29,46),0xFF29435E.toInt())}
         val searchLp=LinearLayout.LayoutParams(-1,dp(48));searchLp.topMargin=dp(12);root.addView(search,searchLp)
         val tabs=HorizontalScrollView(context).apply{isHorizontalScrollBarEnabled=false}
         val tabRow=LinearLayout(context).apply{orientation=LinearLayout.HORIZONTAL};tabs.addView(tabRow)
@@ -57,7 +57,7 @@ class AppDrawerDialog(private val context:Context) {
             chip.setOnClickListener{category=name;updateTabs();rebuild()}
         }
         root.addView(tabs)
-        val scroll=ScrollView(context).apply{fillViewport=true}
+        val scroll=ScrollView(context).apply{isFillViewport=true}
         grid=GridLayout(context).apply{columnCount=5;useDefaultMargins=false};scroll.addView(grid)
         val scrollLp=LinearLayout.LayoutParams(-1,0,1f);scrollLp.topMargin=dp(12);root.addView(scroll,scrollLp)
         dialog=AlertDialog.Builder(context).setView(root).setNegativeButton("CLOSE",null).create()
