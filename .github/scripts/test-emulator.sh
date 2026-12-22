@@ -158,8 +158,7 @@ for attempt in $(seq 1 5); do
   printf '%s\n' "$ACTIVITY_DUMP" > "$LOG_DIR/api${API_LEVEL}-relaunch-activities.txt"
   printf '%s\n' "$WINDOW_DUMP" > "$LOG_DIR/api${API_LEVEL}-relaunch-windows.txt"
   if [ -n "$RELAUNCH_PID" ] && {
-      echo "$ACTIVITY_DUMP" | grep -Fq "$PACKAGE";
-      echo "$WINDOW_DUMP" | grep -Fq "$PACKAGE";
+      echo "$ACTIVITY_DUMP" | grep -Fq "$PACKAGE" || echo "$WINDOW_DUMP" | grep -Fq "$PACKAGE";
     }; then
     RELAUNCH_OK=1
     break
