@@ -78,11 +78,13 @@ jobs:
           EOF
 
           # Attach the icon to the installed app's launcher entry.
-          sed -i 's/android:label="SUBARU DRIVE OS" android:usesCleartextTraffic="false"/android:label="SUBARU DRIVE OS" android:icon="@drawable\/ic_launcher" android:usesCleartextTraffic="false"/' "$MANIFEST"
+          sed -i 's/android:label="[^"]*"/android:label="My Subaru Launcher"/' "$MANIFEST"
+          sed -i 's/android:usesCleartextTraffic="false"/android:icon="@drawable\/ic_launcher" android:usesCleartextTraffic="false"/' "$MANIFEST"
 
           echo "===== Original bundled fonts preserved ====="
           grep -n 'Typeface.createFromAsset' "$SOURCE_FILE"
           grep -n '<application' "$MANIFEST"
+          grep -q 'android:label="My Subaru Launcher"' "$MANIFEST"
           test -f "$RES/drawable/ic_launcher.xml"
 
       - name: Build APK
