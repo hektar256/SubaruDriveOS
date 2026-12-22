@@ -80,8 +80,34 @@ for attempt in $(seq 1 5); do
   sleep 2
 done
 
+# Grant runtime permissions in the emulator so first-run system dialogs do not
+# cover the dashboard and the GPS feature can actually be exercised.
+for permission in android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION; do
+  adb shell pm grant "$PACKAGE" "$permission" >/dev/null 2>&1 || true
+done
+adb shell settings put secure location_mode 3 >/dev/null 2>&1 || true
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+
+# Exercise GPS with two simulated fixes roughly 220 metres apart. This is
+# a functional probe, not just an activity-start smoke test.
+sleep 4
+echo "Injecting first simulated GPS fix (Kampala)"
+adb emu geo fix 32.5825 0.3476 0 8 0 > "$LOG_DIR/api${API_LEVEL}-gps-fix-1.txt" 2>&1 || true
+sleep 4
+echo "Injecting second simulated GPS fix (Kampala, approx. 220m away)"
+adb emu geo fix 32.5845 0.3476 0 8 12 > "$LOG_DIR/api${API_LEVEL}-gps-fix-2.txt" 2>&1 || true
+sleep 10
+
+# Save evidence for GPS, trip-meter and dashboard review.
+adb shell dumpsys location > "$LOG_DIR/api${API_LEVEL}-location.txt" 2>&1 || true
+adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/window.xml > "$LOG_DIR/api${API_LEVEL}-ui.xml" 2>&1 || true
+adb exec-out screencap -p > "$LOG_DIR/api${API_LEVEL}-screen.png" 2>/dev/null || true
+if command -v tesseract >/dev/null 2>&1; then
+  tesseract "$LOG_DIR/api${API_LEVEL}-screen.png" "$LOG_DIR/api${API_LEVEL}-screen-ocr" 2>/dev/null || true
+fi
+
 # Give Activity.onCreate and first render time to complete, then verify process.
-sleep 8
 PID=""
 for attempt in $(seq 1 10); do
   PID="$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')"
