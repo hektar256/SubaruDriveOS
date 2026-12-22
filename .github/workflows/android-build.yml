@@ -86,7 +86,7 @@ jobs:
         run: |
           set -euo pipefail
           SOURCE_FILE="$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt"
-          # WindowInsetsController is only available after setContentView creates the decor view.
+          # Android 11+ requires the decor view before accessing WindowInsetsController.
           # Remove the premature onCreate call, then apply immersive mode after the dashboard is attached.
           sed -i '/^[[:space:]]*applyImmersiveMode()[[:space:]]*$/d; /setContentView(dash)/a\        applyImmersiveMode()' "$SOURCE_FILE"
           grep -n -A2 -B2 'setContentView(dash)' "$SOURCE_FILE"
