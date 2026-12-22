@@ -21,6 +21,23 @@ jobs:
           PROJECT_DIR=$(dirname "$(find extracted -name settings.gradle -print -quit)")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Diagnostic - print Android source and configuration
+        run: |
+          echo "===== PROJECT DIRECTORY ====="
+          echo "$PROJECT_DIR"
+          echo "===== KOTLIN SOURCE FILES ====="
+          find "$PROJECT_DIR/app/src/main/java" -type f -name '*.kt' -print
+          echo "===== MainActivity.kt (lines 1-220) ====="
+          nl -ba "$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt" | sed -n '1,220p'
+          echo "===== DashboardView.kt ====="
+          nl -ba "$PROJECT_DIR/app/src/main/java/com/subarudrive/os/DashboardView.kt" | sed -n '1,260p'
+          echo "===== app/build.gradle ====="
+          nl -ba "$PROJECT_DIR/app/build.gradle" | sed -n '1,220p'
+          echo "===== AndroidManifest.xml ====="
+          nl -ba "$PROJECT_DIR/app/src/main/AndroidManifest.xml" | sed -n '1,220p'
+          echo "===== settings.gradle ====="
+          nl -ba "$PROJECT_DIR/settings.gradle" | sed -n '1,160p'
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -38,13 +55,11 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      
       - name: Build APK
         run: |
           sed -i 's/\.isClosed/\.isConnected/g' "$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt"
           cd "$PROJECT_DIR"
           gradle --no-daemon assembleDebug
-
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
