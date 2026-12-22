@@ -123,8 +123,8 @@ jobs:
               raise SystemExit("Could not find onLocationChanged method to restore compass bearing update")
           # Preserve the trip counter across app restarts. Android has no universal
           # ignition/ACC signal, so reset must wait for a real head-unit integration.
-          trip_pattern = r'(?s)        // A cold launcher start begins a new trip\\..*?        prefs\\.edit\\(\\)\\.putFloat\\(KEY_TRIP_KM, 0f\\)\\.apply\\(\\)\\n'
-          trip_replacement = '        // Preserve trip distance across launcher/process restarts.\\n        previousLocation = null\\n        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)\\n        tripKm = prefs.getFloat(KEY_TRIP_KM, 0f).toDouble().coerceAtLeast(0.0)\\n'
+          trip_pattern = r'(?s)        // A cold launcher start begins a new trip\..*?        prefs\.edit\(\)\.putFloat\(KEY_TRIP_KM, 0f\)\.apply\(\)\n'
+          trip_replacement = '        // Preserve trip distance across launcher/process restarts.\n        previousLocation = null\n        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)\n        tripKm = prefs.getFloat(KEY_TRIP_KM, 0f).toDouble().coerceAtLeast(0.0)\n'
           source, trip_count = re.subn(trip_pattern, trip_replacement, source, count=1)
           if trip_count != 1:
               raise SystemExit("Could not locate cold-start trip reset block")
