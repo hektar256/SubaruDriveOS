@@ -218,11 +218,9 @@ jobs:
           source = source.replace(anchor, clock_dialog + anchor, 1)
 
           # Bind the phone and clock shortcut actions.
-          source = source.replace('''                6 -> editOdo()
-                  8 -> showOutsideTempInfo()''','''                6 -> editOdo()
-                  7 -> launchApp("com.android.dialer")
-                  8 -> showOutsideTempInfo()
-                  10 -> showClockFormatDialog()''',1)
+          source, n = re.subn(r'(                6 -> editOdo\(\)\n)\s*8 -> showOutsideTempInfo\(\)', r'\1                7 -> launchApp("com.android.dialer")\n                8 -> showOutsideTempInfo()\n                10 -> showClockFormatDialog()', source, count=1)
+          if n != 1:
+              raise SystemExit("Could not wire Phone and Clock shortcut actions")
 
           # Correct an older invalid GPS-watchdog snippet if it exists in the base archive.
           source = re.sub(r'\s*if \(location\.hasBearing\(\).*?\n\s*\}', '', source, count=1, flags=re.S)
