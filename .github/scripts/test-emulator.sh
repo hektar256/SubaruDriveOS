@@ -105,6 +105,36 @@ echo "Injecting second simulated GPS fix (Kampala, approx. 220m away)"
 adb emu geo fix 32.5845 0.3476 0 8 12 > "$LOG_DIR/api${API_LEVEL}-gps-fix-2.txt" 2>&1 || true
 sleep 10
 
+# Exercise the dark app drawer and clock-format selector.
+SCREEN_SIZE="$(adb shell wm size 2>/dev/null | awk -F": " '/Physical size/ {print $2; exit}')"
+SCREEN_W="${SCREEN_SIZE%x*}"
+SCREEN_H="${SCREEN_SIZE#*x}"
+if [[ "$SCREEN_W" =~ ^[0-9]+$ && "$SCREEN_H" =~ ^[0-9]+$ ]]; then
+  DRAWER_X=$((SCREEN_W * 445 / 1000)); TAP_Y=$((SCREEN_H * 922 / 1000))
+  adb shell input tap "$DRAWER_X" "$TAP_Y"
+  sleep 2
+  adb exec-out screencap -p > "$LOG_DIR/api${API_LEVEL}-drawer.png" 2>/dev/null || true
+  if command -v tesseract >/dev/null 2>&1; then
+    tesseract "$LOG_DIR/api${API_LEVEL}-drawer.png" "$LOG_DIR/api${API_LEVEL}-drawer-ocr" 2>/dev/null || true
+    grep -Eiq 'ALL APPS' "$LOG_DIR/api${API_LEVEL}-drawer-ocr.txt" || { echo "ERROR: App drawer did not render on API $API_LEVEL"; exit 8; }
+    grep -Eiq 'Search installed apps' "$LOG_DIR/api${API_LEVEL}-drawer-ocr.txt" || { echo "ERROR: App drawer search missing on API $API_LEVEL"; exit 8; }
+  fi
+  adb shell input keyevent 4
+  sleep 1
+  CLOCK_X=$((SCREEN_W * 922 / 1000))
+  adb shell input tap "$CLOCK_X" "$TAP_Y"
+  sleep 1
+  adb exec-out screencap -p > "$LOG_DIR/api${API_LEVEL}-clock.png" 2>/dev/null || true
+  if command -v tesseract >/dev/null 2>&1; then
+    tesseract "$LOG_DIR/api${API_LEVEL}-clock.png" "$LOG_DIR/api${API_LEVEL}-clock-ocr" 2>/dev/null || true
+    grep -Eiq 'Clock format' "$LOG_DIR/api${API_LEVEL}-clock-ocr.txt" || { echo "ERROR: Clock dialog did not open on API $API_LEVEL"; exit 9; }
+    grep -Eiq '12.hour' "$LOG_DIR/api${API_LEVEL}-clock-ocr.txt" || { echo "ERROR: 12-hour option missing on API $API_LEVEL"; exit 9; }
+    grep -Eiq '24.hour' "$LOG_DIR/api${API_LEVEL}-clock-ocr.txt" || { echo "ERROR: 24-hour option missing on API $API_LEVEL"; exit 9; }
+  fi
+  adb shell input keyevent 4
+  sleep 1
+fi
+
 # Save evidence for GPS, trip-meter and dashboard review.
 adb shell dumpsys location > "$LOG_DIR/api${API_LEVEL}-location.txt" 2>&1 || true
 adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
