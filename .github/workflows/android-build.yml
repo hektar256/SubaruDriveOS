@@ -81,6 +81,20 @@ jobs:
           echo "===== GRADLE CONFIGURATION ====="
           find "$PROJECT_DIR" -maxdepth 3 -type f \( -name '*.gradle' -o -name '*.gradle.kts' \) -print -exec cat {} \;
 
+      - name: Fix Android 11+ immersive startup order
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_FILE="$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt"
+          # WindowInsetsController is only available after setContentView creates the decor view.
+          # Remove the premature onCreate call, then apply immersive mode after the dashboard is attached.
+          sed -i '/^[[:space:]]*applyImmersiveMode()[[:space:]]*$/d; /setContentView(dash)/a\\        applyImmersiveMode()' "$SOURCE_FILE"
+          grep -n -A2 -B2 'setContentView(dash)' "$SOURCE_FILE"
+          if grep -n -B5 'applyImmersiveMode()' "$SOURCE_FILE" | grep -q 'onCreate'; then
+            echo "Immersive mode still appears before content view"
+            exit 1
+          fi
+
       - name: Build APK
         run: |
           SOURCE_FILE="$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt"
