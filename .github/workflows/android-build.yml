@@ -232,12 +232,12 @@ jobs:
           # Android emulator builds complete Activity resume before the view/permission
           # transition has settled; this retry is idempotent via locationUpdatesRegistered.
           old_resume = '''        if (hasLocationPermission()) {
-                      requestLocation()
-                  }'''
+            requestLocation()
+        }'''
           new_resume = '''        if (hasLocationPermission()) {
-                      requestLocation()
-                  }
-                  window.decorView.postDelayed({ if (hasLocationPermission()) requestLocation() }, 1500L)'''
+            requestLocation()
+        }
+        window.decorView.postDelayed({ if (hasLocationPermission()) requestLocation() }, 1500L)'''
           if old_resume not in source:
               raise SystemExit("Could not locate onResume GPS request")
           source = source.replace(old_resume, new_resume, 1)
