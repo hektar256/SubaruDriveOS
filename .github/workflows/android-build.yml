@@ -157,10 +157,10 @@ jobs:
               raise SystemExit("Could not locate cold-start trip reset block")
           # The removed cold-start block also declared the local preferences handle.
           # Recreate it in onCreate so any remaining trip persistence writes compile.
-          on_create = r"(^[ \\t]*override fun onCreate\\(savedInstanceState: Bundle\\?\\) \\{\\n)"
-          source, create_count = re.subn(on_create, r"\\1        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)\\n", source, count=1, flags=re.MULTILINE)
-          if create_count != 1:
-              raise SystemExit("Could not find onCreate to restore preferences handle")
+          on_create = "override fun onCreate(savedInstanceState: Bundle?) {\n"
+          if source.count(on_create) != 1:
+              raise SystemExit("Could not find unique onCreate method to restore preferences handle")
+          source = source.replace(on_create, on_create + "        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)\n", 1)
           path.write_text(source)
           PY
           sed -i 's/\.isClosed/\.isConnected/g' "$SOURCE_FILE"
