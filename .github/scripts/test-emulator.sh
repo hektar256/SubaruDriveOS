@@ -70,7 +70,14 @@ fi
 
 # Grant runtime permissions in the emulator so first-run system dialogs do not
 # cover the dashboard and the GPS feature can actually be exercised.
-for permission in android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION; do
+for permission in \
+  android.permission.ACCESS_FINE_LOCATION \
+  android.permission.ACCESS_COARSE_LOCATION \
+  android.permission.BLUETOOTH \
+  android.permission.BLUETOOTH_ADMIN \
+  android.permission.BLUETOOTH_SCAN \
+  android.permission.BLUETOOTH_CONNECT \
+  android.permission.BLUETOOTH_ADVERTISE; do
   adb shell pm grant "$PACKAGE" "$permission" >/dev/null 2>&1 || true
 done
 adb shell settings put secure location_mode 3 >/dev/null 2>&1 || true
@@ -134,12 +141,16 @@ echo "PASS: $ACTIVITY launched and process $PID remained alive on API $API_LEVEL
 
 # Confirm the app can be force-stopped and launched again without crashing.
 adb shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+sleep 2
 adb shell am start -W -n "$ACTIVITY" > "$LOG_DIR/api${API_LEVEL}-relaunch.txt" 2>&1 || true
+cat "$LOG_DIR/api${API_LEVEL}-relaunch.txt"
 sleep 5
-RELAUNCH_PID="$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\\r')"
-printf '%s\\n' "$RELAUNCH_PID" > "$LOG_DIR/api${API_LEVEL}-relaunch-process.txt"
-if [ -z "$RELAUNCH_PID" ]; then
-  echo "ERROR: App did not survive a force-stop and relaunch on API $API_LEVEL."
+RELAUNCH_PID="$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')"
+printf '%s\n' "$RELAUNCH_PID" > "$LOG_DIR/api${API_LEVEL}-relaunch-process.txt"
+TOP_ACTIVITY="$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 'mResumedActivity' || true)"
+if [ -z "$RELAUNCH_PID" ] || ! echo "$TOP_ACTIVITY" | grep -Fq "$PACKAGE"; then
+  echo "ERROR: App did not return to the foreground after force-stop and relaunch on API $API_LEVEL."
+  echo "Top activity: $TOP_ACTIVITY"
   adb logcat -d -v threadtime > "$LOG_DIR/api${API_LEVEL}-logcat.txt" 2>&1 || true
   exit 7
 fi
