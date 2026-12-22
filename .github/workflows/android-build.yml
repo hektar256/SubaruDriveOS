@@ -104,66 +104,148 @@ jobs:
             exit 1
           fi
 
-      - name: Build APK
+      - name: Apply redesigned dashboard and launcher features
+        shell: bash
         run: |
+          set -euo pipefail
           SOURCE_FILE="$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt"
-          # The original watchdog referenced an out-of-scope "location" variable.
-          # Remove that invalid block, then update the compass from each real GPS fix.
-          sed -i '/if (location.hasBearing() && location.bearing.isFinite()) {/,/^[[:space:]]*}/d' "$SOURCE_FILE"
-          python3 - "$SOURCE_FILE" <<'PY'
+          MANIFEST="$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          cp launcher-overrides/DashboardView.kt "$PROJECT_DIR/app/src/main/java/com/subarudrive/os/DashboardView.kt"
+          cp launcher-overrides/AppDrawerDialog.kt "$PROJECT_DIR/app/src/main/java/com/subarudrive/os/AppDrawerDialog.kt"
+          python3 - "$SOURCE_FILE" "$MANIFEST" <<'PY'
           from pathlib import Path
-          import re
-          import sys
-          path = Path(sys.argv[1])
-          source = path.read_text()
-          pattern = r'(^[ \t]*override fun onLocationChanged\(location: Location\) \{\n)'
-          insertion = r'\1        restoreDailyTrip()\n        if (location.hasBearing() && location.bearing.isFinite()) {\n            dash.setBearing(location.bearing)\n        }\n'
-          source, count = re.subn(pattern, insertion, source, count=1, flags=re.MULTILINE)
-          if count != 1:
-              raise SystemExit("Could not find onLocationChanged method to restore compass bearing update")
-          # Preserve the trip counter across app restarts. Android has no universal
-          # ignition/ACC signal, so reset must wait for a real head-unit integration.
-          # Daily trip rolls over at 04:00 in the head unit's local timezone.
-          helper_pattern = r'(^[ \t]*override fun onLocationChanged\(location: Location\) \{\n)'
-          helper = '''    private fun restoreDailyTrip() {
+          import re, sys
+          source_path, manifest_path = map(Path, sys.argv[1:3])
+          source = source_path.read_text()
+          manifest = manifest_path.read_text()
+
+          # Restore the persisted daily trip at startup; reset only when the 04:00 service-day changes.
+          old_start = '''        // A cold launcher start begins a new trip. Exact ACC-off detection is
+                  // manufacturer-specific; Android does not expose a universal ignition signal.
+                  tripKm = 0.0
+                  previousLocation = null
                   val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                  prefs.edit().putFloat(KEY_TRIP_KM, 0f).apply()
+                  odo = loadOdometer(prefs)'''
+          new_start = '''        previousLocation = null
+                  val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                  restoreDailyTrip(prefs)
+                  odo = loadOdometer(prefs)'''
+          if old_start not in source:
+              raise SystemExit("Could not locate original cold-start trip reset block")
+          source = source.replace(old_start, new_start, 1)
+
+          # Add a persisted 04:00 local-time service-day key and a non-destructive rollover check.
+          source = source.replace('''        const val KEY_TRIP_KM = "trip_km"''','''        const val KEY_TRIP_KM = "trip_km"
+                  const val KEY_TRIP_SERVICE_DATE = "daily_trip_service_date"
+                  const val KEY_CLOCK_24H = "clock_24_hour"''',1)
+          helper = '''    private fun serviceDateKey(): String {
                   val now = java.time.LocalDateTime.now()
-                  val serviceDate = if (now.toLocalTime().isBefore(java.time.LocalTime.of(4, 0))) {
-                      now.toLocalDate().minusDays(1)
-                  } else {
-                      now.toLocalDate()
-                  }
-                  val dateKey = "daily_trip_service_date"
-                  val savedDate = prefs.getString(dateKey, null)
-                  if (savedDate == null) {
+                  val date = if (now.toLocalTime().isBefore(java.time.LocalTime.of(4, 0))) now.toLocalDate().minusDays(1) else now.toLocalDate()
+                  return date.toString()
+              }
+
+              private fun restoreDailyTrip(prefs: android.content.SharedPreferences) {
+                  val today = serviceDateKey()
+                  val saved = prefs.getString(KEY_TRIP_SERVICE_DATE, null)
+                  if (saved == null) {
                       tripKm = prefs.getFloat(KEY_TRIP_KM, 0f).toDouble().coerceAtLeast(0.0)
-                      prefs.edit().putString(dateKey, serviceDate.toString()).apply()
-                  } else if (savedDate != serviceDate.toString()) {
+                      prefs.edit().putString(KEY_TRIP_SERVICE_DATE, today).apply()
+                  } else if (saved != today) {
                       tripKm = 0.0
-                      prefs.edit().putFloat(KEY_TRIP_KM, 0f).putString(dateKey, serviceDate.toString()).apply()
+                      prefs.edit().putFloat(KEY_TRIP_KM, 0f).putString(KEY_TRIP_SERVICE_DATE, today).apply()
                   } else {
                       tripKm = prefs.getFloat(KEY_TRIP_KM, 0f).toDouble().coerceAtLeast(0.0)
                   }
               }
-          
+
+              private fun checkDailyTripRollover() {
+                  val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                  val today = serviceDateKey()
+                  if (prefs.getString(KEY_TRIP_SERVICE_DATE, null) != today) {
+                      tripKm = 0.0
+                      previousLocation = null
+                      prefs.edit().putFloat(KEY_TRIP_KM, 0f).putString(KEY_TRIP_SERVICE_DATE, today).apply()
+                      refreshDashboard()
+                  }
+              }
+
           '''
-          source, helper_count = re.subn(helper_pattern, lambda m: helper + m.group(1), source, count=1, flags=re.MULTILINE)
-          if helper_count != 1:
-              raise SystemExit("Could not insert daily trip rollover helper")
-          trip_pattern = r'(?s)        // A cold launcher start begins a new trip\..*?        prefs\.edit\(\)\.putFloat\(KEY_TRIP_KM, 0f\)\.apply\(\)\n'
-          trip_replacement = '        // Restore the daily trip using a 04:00 local-time boundary.\n        previousLocation = null\n        restoreDailyTrip()\n'
-          source, trip_count = re.subn(trip_pattern, trip_replacement, source, count=1)
-          if trip_count != 1:
-              raise SystemExit("Could not locate cold-start trip reset block")
-          # The removed cold-start block also declared the local preferences handle.
-          # Recreate it in onCreate so any remaining trip persistence writes compile.
-          on_create = "override fun onCreate(savedInstanceState: Bundle?) {\n"
-          if source.count(on_create) != 1:
-              raise SystemExit("Could not find unique onCreate method to restore preferences handle")
-          source = source.replace(on_create, on_create + "        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)\n", 1)
-          path.write_text(source)
+          anchor = '    override fun onLocationChanged(location: Location) {'
+          if source.count(anchor) != 1:
+              raise SystemExit("Could not find unique GPS callback")
+          source = source.replace(anchor, helper + anchor + '\\n        checkDailyTripRollover()', 1)
+
+          # Remove the old list-style drawer and use the dark, searchable icon-grid drawer.
+          drawer = '''    private fun showAppDrawer() {
+                  AppDrawerDialog(this).show()
+              }'''
+          source, n = re.subn(r'    private fun showAppDrawer\\(\\) \\{.*?\\n    \\}', drawer, source, count=1, flags=re.S)
+          if n != 1:
+              raise SystemExit("Could not replace existing app drawer")
+
+          # Persisted 12/24-hour clock preference.
+          time_method = '''    private fun updateTime() {
+                  val now = Date()
+                  val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                  val pattern = if (prefs.getBoolean(KEY_CLOCK_24H, true)) "HH:mm" else "h:mm a"
+                  dash.setTime(
+                      SimpleDateFormat(pattern, Locale.getDefault()).format(now),
+                      SimpleDateFormat("EEE, MMM dd, yyyy", Locale.getDefault()).format(now)
+                  )
+              }'''
+          source, n = re.subn(r'    private fun updateTime\\(\\) \\{.*?\\n    \\}', time_method, source, count=1, flags=re.S)
+          if n != 1:
+              raise SystemExit("Could not replace clock formatter")
+          clock_dialog = '''    private fun showClockFormatDialog() {
+                  val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                  var selected = if (prefs.getBoolean(KEY_CLOCK_24H, true)) 1 else 0
+                  AlertDialog.Builder(this)
+                      .setTitle("Clock format")
+                      .setSingleChoiceItems(arrayOf("12-hour", "24-hour"), selected) { _, which -> selected = which }
+                      .setPositiveButton("Apply") { _, _ ->
+                          prefs.edit().putBoolean(KEY_CLOCK_24H, selected == 1).apply()
+                          updateTime()
+                      }
+                      .setNegativeButton("Cancel", null)
+                      .show()
+              }
+
+          '''
+          anchor = '    private fun showAppDrawer() {'
+          if anchor not in source:
+              raise SystemExit("Clock dialog insertion point missing")
+          source = source.replace(anchor, clock_dialog + anchor, 1)
+
+          # Bind the phone and clock shortcut actions.
+          source = source.replace('''                6 -> editOdo()
+                  8 -> showOutsideTempInfo()''','''                6 -> editOdo()
+                  7 -> launchApp("com.android.dialer")
+                  8 -> showOutsideTempInfo()
+                  10 -> showClockFormatDialog()''',1)
+
+          # Correct an older invalid GPS-watchdog snippet if it exists in the base archive.
+          source = re.sub(r'\\s*if \\(location\\.hasBearing\\(\\).*?\\n\\s*\\}', '', source, count=1, flags=re.S)
+          # Bearing is updated only from the valid Location callback.
+          loc_anchor = '    override fun onLocationChanged(location: Location) {\\n        checkDailyTripRollover()'
+          source = source.replace(loc_anchor, loc_anchor + '''
+                  if (location.hasBearing() && location.bearing.isFinite()) dash.setBearing(location.bearing)''', 1)
+          source_path.write_text(source)
+
+          # Android 11+ package visibility: expose only launcher activities needed by the app drawer.
+          if '<queries>' not in manifest:
+              manifest = manifest.replace('<application', '''<queries>
+              <intent>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+              </intent>
+          </queries>
+          <application''', 1)
+          manifest_path.write_text(manifest)
           PY
-          sed -i 's/\.isClosed/\.isConnected/g' "$SOURCE_FILE"
+          # Keep the app label/icon stable and compile the exact source now staged above.
+          sed -i 's/android:label="[^"]*"/android:label="My Subaru Launcher"/' "$MANIFEST"
+          sed -i 's/\\.isClosed/\\.isConnected/g' "$SOURCE_FILE"
           cd "$PROJECT_DIR"
           gradle --no-daemon assembleDebug
 
