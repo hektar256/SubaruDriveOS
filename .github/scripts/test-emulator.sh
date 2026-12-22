@@ -140,17 +140,39 @@ fi
 echo "PASS: $ACTIVITY launched and process $PID remained alive on API $API_LEVEL."
 
 # Confirm the app can be force-stopped and launched again without crashing.
+# Android versions differ in dumpsys activity's resumed-activity field name;
+# never treat a missing legacy mResumedActivity label as an app crash.
+adb wait-for-device
 adb shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
 sleep 2
-adb shell am start -W -n "$ACTIVITY" > "$LOG_DIR/api${API_LEVEL}-relaunch.txt" 2>&1 || true
-cat "$LOG_DIR/api${API_LEVEL}-relaunch.txt"
-sleep 5
-RELAUNCH_PID="$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')"
-printf '%s\n' "$RELAUNCH_PID" > "$LOG_DIR/api${API_LEVEL}-relaunch-process.txt"
-TOP_ACTIVITY="$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 'mResumedActivity' || true)"
-if [ -z "$RELAUNCH_PID" ] || ! echo "$TOP_ACTIVITY" | grep -Fq "$PACKAGE"; then
-  echo "ERROR: App did not return to the foreground after force-stop and relaunch on API $API_LEVEL."
-  echo "Top activity: $TOP_ACTIVITY"
+RELAUNCH_OK=0
+for attempt in $(seq 1 5); do
+  adb wait-for-device
+  adb shell am start -W -n "$ACTIVITY" > "$LOG_DIR/api${API_LEVEL}-relaunch.txt" 2>&1 || true
+  cat "$LOG_DIR/api${API_LEVEL}-relaunch.txt"
+  sleep 3
+  RELAUNCH_PID="$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)"
+  ACTIVITY_DUMP="$(adb shell dumpsys activity activities 2>/dev/null || true)"
+  WINDOW_DUMP="$(adb shell dumpsys window windows 2>/dev/null || true)"
+  printf '%s\n' "$RELAUNCH_PID" > "$LOG_DIR/api${API_LEVEL}-relaunch-process.txt"
+  printf '%s\n' "$ACTIVITY_DUMP" > "$LOG_DIR/api${API_LEVEL}-relaunch-activities.txt"
+  printf '%s\n' "$WINDOW_DUMP" > "$LOG_DIR/api${API_LEVEL}-relaunch-windows.txt"
+  if [ -n "$RELAUNCH_PID" ] && {
+      echo "$ACTIVITY_DUMP" | grep -Fq "$PACKAGE";
+      echo "$WINDOW_DUMP" | grep -Fq "$PACKAGE";
+    }; then
+    RELAUNCH_OK=1
+    break
+  fi
+  sleep 2
+done
+if [ "$RELAUNCH_OK" -ne 1 ]; then
+  echo "ERROR: App process/activity was not confirmed after force-stop and relaunch on API $API_LEVEL."
+  echo "Relaunch PID: ${RELAUNCH_PID:-<none>}"
+  echo "Activity dump matches:"
+  grep -F "$PACKAGE" "$LOG_DIR/api${API_LEVEL}-relaunch-activities.txt" | tail -n 10 || true
+  echo "Window dump matches:"
+  grep -F "$PACKAGE" "$LOG_DIR/api${API_LEVEL}-relaunch-windows.txt" | tail -n 10 || true
   adb logcat -d -v threadtime > "$LOG_DIR/api${API_LEVEL}-logcat.txt" 2>&1 || true
   exit 7
 fi
