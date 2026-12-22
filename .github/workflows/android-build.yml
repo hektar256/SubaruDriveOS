@@ -139,19 +139,17 @@ jobs:
           disable-linux-hw-accel: false
           script: bash "$GITHUB_WORKSPACE/.github/scripts/test-emulator.sh" 35
 
-      - name: Test on Android 17 emulator (API 37)
+      - name: Test on Android 16 emulator (API 36)
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
           api-level: 36
-          system-image-api-level: 37.0
-          channel: canary
           target: google_apis
           arch: x86_64
           profile: pixel_2
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048
           disable-linux-hw-accel: false
-          script: bash "$GITHUB_WORKSPACE/.github/scripts/test-emulator.sh" 37
+          script: bash "$GITHUB_WORKSPACE/.github/scripts/test-emulator.sh" 36
 
       - name: Upload APK and emulator diagnostics
         if: always()
