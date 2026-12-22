@@ -33,6 +33,11 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Install screenshot OCR utility
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
