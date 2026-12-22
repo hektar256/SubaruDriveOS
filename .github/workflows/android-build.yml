@@ -126,27 +126,27 @@ jobs:
           # Daily trip rolls over at 04:00 in the head unit's local timezone.
           helper_pattern = r'(^[ \t]*override fun onLocationChanged\(location: Location\) \{\n)'
           helper = '''    private fun restoreDailyTrip() {
-        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        val now = java.time.LocalDateTime.now()
-        val serviceDate = if (now.toLocalTime().isBefore(java.time.LocalTime.of(4, 0))) {
-            now.toLocalDate().minusDays(1)
-        } else {
-            now.toLocalDate()
-        }
-        val dateKey = "daily_trip_service_date"
-        val savedDate = prefs.getString(dateKey, null)
-        if (savedDate == null) {
-            tripKm = prefs.getFloat(KEY_TRIP_KM, 0f).toDouble().coerceAtLeast(0.0)
-            prefs.edit().putString(dateKey, serviceDate.toString()).apply()
-        } else if (savedDate != serviceDate.toString()) {
-            tripKm = 0.0
-            prefs.edit().putFloat(KEY_TRIP_KM, 0f).putString(dateKey, serviceDate.toString()).apply()
-        } else {
-            tripKm = prefs.getFloat(KEY_TRIP_KM, 0f).toDouble().coerceAtLeast(0.0)
-        }
-    }
-
-'''
+                  val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                  val now = java.time.LocalDateTime.now()
+                  val serviceDate = if (now.toLocalTime().isBefore(java.time.LocalTime.of(4, 0))) {
+                      now.toLocalDate().minusDays(1)
+                  } else {
+                      now.toLocalDate()
+                  }
+                  val dateKey = "daily_trip_service_date"
+                  val savedDate = prefs.getString(dateKey, null)
+                  if (savedDate == null) {
+                      tripKm = prefs.getFloat(KEY_TRIP_KM, 0f).toDouble().coerceAtLeast(0.0)
+                      prefs.edit().putString(dateKey, serviceDate.toString()).apply()
+                  } else if (savedDate != serviceDate.toString()) {
+                      tripKm = 0.0
+                      prefs.edit().putFloat(KEY_TRIP_KM, 0f).putString(dateKey, serviceDate.toString()).apply()
+                  } else {
+                      tripKm = prefs.getFloat(KEY_TRIP_KM, 0f).toDouble().coerceAtLeast(0.0)
+                  }
+              }
+          
+          '''
           source, helper_count = re.subn(helper_pattern, lambda m: helper + m.group(1), source, count=1, flags=re.MULTILINE)
           if helper_count != 1:
               raise SystemExit("Could not insert daily trip rollover helper")
