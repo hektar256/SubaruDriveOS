@@ -30,9 +30,6 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK
-        uses: android-actions/setup-android@v4
-
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
@@ -92,8 +89,68 @@ jobs:
           cd "$PROJECT_DIR"
           gradle --no-daemon assembleDebug
 
-      - name: Upload APK
+      - name: Test on Android 10 emulator (API 29)
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 600
+          script: |
+            set +e
+            mkdir -p "$GITHUB_WORKSPACE/emulator-logs"
+            APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+            adb logcat -c
+            adb install -r "$APK"
+            INSTALL_STATUS=$?
+            adb shell am start -W -n com.subarudrive.os/.MainActivity
+            START_STATUS=$?
+            sleep 15
+            adb shell pidof com.subarudrive.os > "$GITHUB_WORKSPACE/emulator-logs/api29-process.txt"
+            PID_STATUS=$?
+            adb logcat -d -v threadtime > "$GITHUB_WORKSPACE/emulator-logs/api29-logcat.txt"
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/emulator-logs/api29-screen.png"
+            if [ "$INSTALL_STATUS" -ne 0 ] || [ "$START_STATUS" -ne 0 ] || [ "$PID_STATUS" -ne 0 ]; then
+              echo "Android 10 launch test failed. See api29-logcat.txt."
+              exit 1
+            fi
+            echo "Android 10 launch test passed; app process remained alive."
+
+      - name: Test on Android 15 emulator (API 35)
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 600
+          script: |
+            set +e
+            mkdir -p "$GITHUB_WORKSPACE/emulator-logs"
+            APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+            adb logcat -c
+            adb install -r "$APK"
+            INSTALL_STATUS=$?
+            adb shell am start -W -n com.subarudrive.os/.MainActivity
+            START_STATUS=$?
+            sleep 15
+            adb shell pidof com.subarudrive.os > "$GITHUB_WORKSPACE/emulator-logs/api35-process.txt"
+            PID_STATUS=$?
+            adb logcat -d -v threadtime > "$GITHUB_WORKSPACE/emulator-logs/api35-logcat.txt"
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/emulator-logs/api35-screen.png"
+            if [ "$INSTALL_STATUS" -ne 0 ] || [ "$START_STATUS" -ne 0 ] || [ "$PID_STATUS" -ne 0 ]; then
+              echo "Android 15 launch test failed. See api35-logcat.txt."
+              exit 1
+            fi
+            echo "Android 15 launch test passed; app process remained alive."
+
+      - name: Upload APK and emulator diagnostics
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: SubaruDriveOS-debug-apk
-          path: extracted/**/app/build/outputs/apk/debug/app-debug.apk
+          name: SubaruDriveOS-build-and-emulator-test
+          path: |
+            extracted/**/app/build/outputs/apk/debug/app-debug.apk
+            emulator-logs/
+          if-no-files-found: warn
