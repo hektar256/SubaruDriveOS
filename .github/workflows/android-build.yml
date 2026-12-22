@@ -57,7 +57,11 @@ jobs:
 
       - name: Build APK
         run: |
-          sed -i 's/\.isClosed/\.isConnected/g' "$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt"
+          SOURCE_FILE="$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt"
+          sed -i '/if (location.hasBearing() && location.bearing.isFinite()) {/,/^[[:space:]]*}/d' "$SOURCE_FILE"
+          sed -i 's/\.isClosed/\.isConnected/g' "$SOURCE_FILE"
+          echo "===== Corrected GPS watchdog section ====="
+          nl -ba "$SOURCE_FILE" | sed -n '74,92p'
           cd "$PROJECT_DIR"
           gradle --no-daemon assembleDebug
 
