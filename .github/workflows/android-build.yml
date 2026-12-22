@@ -48,9 +48,11 @@ jobs:
           echo "===== Packaged font and drawable assets ====="
           find "$PROJECT_DIR/app/src/main/assets" "$RES" -maxdepth 3 -type f 2>/dev/null | sort || true
 
-          # Never let an absent optional font asset crash the Activity during view construction.
-          sed -i 's/Typeface.createFromAsset(context.assets, "bold.ttf")/Typeface.create("sans-serif-condensed", Typeface.BOLD)/' "$SOURCE_FILE"
-          sed -i 's/Typeface.createFromAsset(context.assets, "semi.ttf")/Typeface.create("sans-serif", Typeface.NORMAL)/' "$SOURCE_FILE"
+          # Preserve the exact fonts supplied in the original project ZIP.
+          test -s "$PROJECT_DIR/app/src/main/assets/bold.ttf"
+          test -s "$PROJECT_DIR/app/src/main/assets/semi.ttf"
+          sha256sum "$PROJECT_DIR/app/src/main/assets/bold.ttf" "$PROJECT_DIR/app/src/main/assets/semi.ttf"
+          grep -n 'Typeface.createFromAsset' "$SOURCE_FILE"
 
           mkdir -p "$RES/drawable"
           cat > "$RES/drawable/ic_launcher.xml" <<'EOF'
@@ -78,8 +80,8 @@ jobs:
           # Attach the icon to the installed app's launcher entry.
           sed -i 's/android:label="SUBARU DRIVE OS" android:usesCleartextTraffic="false"/android:label="SUBARU DRIVE OS" android:icon="@drawable\/ic_launcher" android:usesCleartextTraffic="false"/' "$MANIFEST"
 
-          echo "===== Startup hardening applied ====="
-          grep -n 'Typeface.create\|Typeface.createFromAsset' "$SOURCE_FILE"
+          echo "===== Original bundled fonts preserved ====="
+          grep -n 'Typeface.createFromAsset' "$SOURCE_FILE"
           grep -n '<application' "$MANIFEST"
           test -f "$RES/drawable/ic_launcher.xml"
 
