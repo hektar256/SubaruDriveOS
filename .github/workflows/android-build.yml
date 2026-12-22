@@ -174,13 +174,13 @@ jobs:
           anchor = '    override fun onLocationChanged(location: Location) {'
           if source.count(anchor) != 1:
               raise SystemExit("Could not find unique GPS callback")
-          source = source.replace(anchor, helper + anchor + '\\n        checkDailyTripRollover()', 1)
+          source = source.replace(anchor, helper + anchor + '\n        checkDailyTripRollover()', 1)
 
           # Remove the old list-style drawer and use the dark, searchable icon-grid drawer.
           drawer = '''    private fun showAppDrawer() {
                   AppDrawerDialog(this).show()
               }'''
-          source, n = re.subn(r'    private fun showAppDrawer\\(\\) \\{.*?\\n    \\}', drawer, source, count=1, flags=re.S)
+          source, n = re.subn(r'    private fun showAppDrawer\(\) \{.*?\n    \}', drawer, source, count=1, flags=re.S)
           if n != 1:
               raise SystemExit("Could not replace existing app drawer")
 
@@ -194,7 +194,7 @@ jobs:
                       SimpleDateFormat("EEE, MMM dd, yyyy", Locale.getDefault()).format(now)
                   )
               }'''
-          source, n = re.subn(r'    private fun updateTime\\(\\) \\{.*?\\n    \\}', time_method, source, count=1, flags=re.S)
+          source, n = re.subn(r'    private fun updateTime\(\) \{.*?\n    \}', time_method, source, count=1, flags=re.S)
           if n != 1:
               raise SystemExit("Could not replace clock formatter")
           clock_dialog = '''    private fun showClockFormatDialog() {
@@ -225,9 +225,9 @@ jobs:
                   10 -> showClockFormatDialog()''',1)
 
           # Correct an older invalid GPS-watchdog snippet if it exists in the base archive.
-          source = re.sub(r'\\s*if \\(location\\.hasBearing\\(\\).*?\\n\\s*\\}', '', source, count=1, flags=re.S)
+          source = re.sub(r'\s*if \(location\.hasBearing\(\).*?\n\s*\}', '', source, count=1, flags=re.S)
           # Bearing is updated only from the valid Location callback.
-          loc_anchor = '    override fun onLocationChanged(location: Location) {\\n        checkDailyTripRollover()'
+          loc_anchor = '    override fun onLocationChanged(location: Location) {\n        checkDailyTripRollover()'
           source = source.replace(loc_anchor, loc_anchor + '''
                   if (location.hasBearing() && location.bearing.isFinite()) dash.setBearing(location.bearing)''', 1)
           source_path.write_text(source)
@@ -245,7 +245,7 @@ jobs:
           PY
           # Keep the app label/icon stable and compile the exact source now staged above.
           sed -i 's/android:label="[^"]*"/android:label="My Subaru Launcher"/' "$MANIFEST"
-          sed -i 's/\\.isClosed/\\.isConnected/g' "$SOURCE_FILE"
+          sed -i 's/\.isClosed/\.isConnected/g' "$SOURCE_FILE"
           cd "$PROJECT_DIR"
           gradle --no-daemon assembleDebug
 
