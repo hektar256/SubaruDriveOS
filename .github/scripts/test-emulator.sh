@@ -110,7 +110,19 @@ SCREEN_SIZE="$(adb shell wm size 2>/dev/null | awk -F": " '/Physical size/ {prin
 SCREEN_W="${SCREEN_SIZE%x*}"
 SCREEN_H="${SCREEN_SIZE#*x}"
 if [[ "$SCREEN_W" =~ ^[0-9]+$ && "$SCREEN_H" =~ ^[0-9]+$ ]]; then
-  DRAWER_X=$((SCREEN_W * 445 / 1000)); TAP_Y=$((SCREEN_H * 922 / 1000))
+  # Map taps through DashboardView's centered 1600x900 canvas transform.
+  # Fixed percentages miss the controls on portrait emulators.
+  read -r DRAWER_X TAP_Y CLOCK_X CLOCK_Y < <(python3 - "$SCREEN_W" "$SCREEN_H" <<'PY'
+import sys
+w, h = map(int, sys.argv[1:3])
+scale = min(w / 1600.0, h / 900.0)
+dx = (w - 1600.0 * scale) / 2.0
+dy = (h - 900.0 * scale) / 2.0
+print(round(dx + 713 * scale), round(dy + 832 * scale),
+      round(dx + 220 * scale), round(dy + 190 * scale))
+PY
+)
+  echo "Mapped app drawer tap: $DRAWER_X,$TAP_Y; clock tap: $CLOCK_X,$CLOCK_Y"
   adb shell input tap "$DRAWER_X" "$TAP_Y"
   sleep 2
   adb exec-out screencap -p > "$LOG_DIR/api${API_LEVEL}-drawer.png" 2>/dev/null || true
@@ -122,7 +134,7 @@ if [[ "$SCREEN_W" =~ ^[0-9]+$ && "$SCREEN_H" =~ ^[0-9]+$ ]]; then
   adb shell input keyevent 4
   sleep 1
   CLOCK_X=$((SCREEN_W * 922 / 1000))
-  adb shell input tap "$CLOCK_X" "$TAP_Y"
+  adb shell input tap "$CLOCK_X" "$CLOCK_Y"
   sleep 1
   adb exec-out screencap -p > "$LOG_DIR/api${API_LEVEL}-clock.png" 2>/dev/null || true
   if command -v tesseract >/dev/null 2>&1; then
