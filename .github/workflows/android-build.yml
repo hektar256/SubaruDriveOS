@@ -117,14 +117,41 @@ jobs:
           path = Path(sys.argv[1])
           source = path.read_text()
           pattern = r'(^[ \t]*override fun onLocationChanged\(location: Location\) \{\n)'
-          insertion = r'\1        if (location.hasBearing() && location.bearing.isFinite()) {\n            dash.setBearing(location.bearing)\n        }\n'
+          insertion = r'\1        restoreDailyTrip()\n        if (location.hasBearing() && location.bearing.isFinite()) {\n            dash.setBearing(location.bearing)\n        }\n'
           source, count = re.subn(pattern, insertion, source, count=1, flags=re.MULTILINE)
           if count != 1:
               raise SystemExit("Could not find onLocationChanged method to restore compass bearing update")
           # Preserve the trip counter across app restarts. Android has no universal
           # ignition/ACC signal, so reset must wait for a real head-unit integration.
+          # Daily trip rolls over at 04:00 in the head unit's local timezone.
+          helper_pattern = r'(^[ \t]*override fun onLocationChanged\(location: Location\) \{\n)'
+          helper = '''    private fun restoreDailyTrip() {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val now = java.time.LocalDateTime.now()
+        val serviceDate = if (now.toLocalTime().isBefore(java.time.LocalTime.of(4, 0))) {
+            now.toLocalDate().minusDays(1)
+        } else {
+            now.toLocalDate()
+        }
+        val dateKey = "daily_trip_service_date"
+        val savedDate = prefs.getString(dateKey, null)
+        if (savedDate == null) {
+            tripKm = prefs.getFloat(KEY_TRIP_KM, 0f).toDouble().coerceAtLeast(0.0)
+            prefs.edit().putString(dateKey, serviceDate.toString()).apply()
+        } else if (savedDate != serviceDate.toString()) {
+            tripKm = 0.0
+            prefs.edit().putFloat(KEY_TRIP_KM, 0f).putString(dateKey, serviceDate.toString()).apply()
+        } else {
+            tripKm = prefs.getFloat(KEY_TRIP_KM, 0f).toDouble().coerceAtLeast(0.0)
+        }
+    }
+
+'''
+          source, helper_count = re.subn(helper_pattern, lambda m: helper + m.group(1), source, count=1, flags=re.MULTILINE)
+          if helper_count != 1:
+              raise SystemExit("Could not insert daily trip rollover helper")
           trip_pattern = r'(?s)        // A cold launcher start begins a new trip\..*?        prefs\.edit\(\)\.putFloat\(KEY_TRIP_KM, 0f\)\.apply\(\)\n'
-          trip_replacement = '        // Preserve trip distance across launcher/process restarts.\n        previousLocation = null\n        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)\n        tripKm = prefs.getFloat(KEY_TRIP_KM, 0f).toDouble().coerceAtLeast(0.0)\n'
+          trip_replacement = '        // Restore the daily trip using a 04:00 local-time boundary.\n        previousLocation = null\n        restoreDailyTrip()\n'
           source, trip_count = re.subn(trip_pattern, trip_replacement, source, count=1)
           if trip_count != 1:
               raise SystemExit("Could not locate cold-start trip reset block")
