@@ -16,7 +16,7 @@ jobs:
       - name: Extract Android project
         run: |
           mkdir -p extracted
-          ZIP_FILE=$(find . -maxdepth 1 -name '*.zip' -print -quit)
+          ZIP_FILE="./SubaruDriveOS_trip_odo_fixed.zip"
           unzip -q "$ZIP_FILE" -d extracted
           PROJECT_DIR=$(dirname "$(find extracted -name settings.gradle -print -quit)")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
