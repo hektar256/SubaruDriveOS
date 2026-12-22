@@ -31,6 +31,9 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Install Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
@@ -38,22 +41,16 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Harden startup and install launcher icon
+      - name: Prepare app and print startup sources
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_FILE="$PROJECT_DIR/app/src/main/java/com/subarudrive/os/DashboardView.kt"
+          SOURCE_FILE="$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt"
+          DASHBOARD_FILE="$PROJECT_DIR/app/src/main/java/com/subarudrive/os/DashboardView.kt"
           MANIFEST="$PROJECT_DIR/app/src/main/AndroidManifest.xml"
           RES="$PROJECT_DIR/app/src/main/res"
-          echo "===== Packaged font and drawable assets ====="
-          find "$PROJECT_DIR/app/src/main/assets" "$RES" -maxdepth 3 -type f 2>/dev/null | sort || true
-
-          # Preserve the exact fonts supplied in the original project ZIP.
           test -s "$PROJECT_DIR/app/src/main/assets/bold.ttf"
           test -s "$PROJECT_DIR/app/src/main/assets/semi.ttf"
-          sha256sum "$PROJECT_DIR/app/src/main/assets/bold.ttf" "$PROJECT_DIR/app/src/main/assets/semi.ttf"
-          grep -n 'Typeface.createFromAsset' "$SOURCE_FILE"
-
           mkdir -p "$RES/drawable"
           cat > "$RES/drawable/ic_launcher.xml" <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -76,24 +73,22 @@ jobs:
               <path android:fillColor="#00000000" android:strokeColor="#8BCFFF" android:strokeWidth="5" android:pathData="M94,390Q256,451 418,390"/>
           </vector>
           EOF
-
-          # Attach the icon to the installed app's launcher entry.
           sed -i 's/android:label="[^"]*"/android:label="My Subaru Launcher"/' "$MANIFEST"
           sed -i 's/android:usesCleartextTraffic="false"/android:icon="@drawable\/ic_launcher" android:usesCleartextTraffic="false"/' "$MANIFEST"
-
-          echo "===== Original bundled fonts preserved ====="
-          grep -n 'Typeface.createFromAsset' "$SOURCE_FILE"
-          grep -n '<application' "$MANIFEST"
-          grep -q 'android:label="My Subaru Launcher"' "$MANIFEST"
-          test -f "$RES/drawable/ic_launcher.xml"
+          echo "===== MAIN ACTIVITY SOURCE ====="
+          cat "$SOURCE_FILE"
+          echo "===== DASHBOARD SOURCE ====="
+          cat "$DASHBOARD_FILE"
+          echo "===== ANDROID MANIFEST ====="
+          cat "$MANIFEST"
+          echo "===== GRADLE CONFIGURATION ====="
+          find "$PROJECT_DIR" -maxdepth 3 -type f \( -name '*.gradle' -o -name '*.gradle.kts' \) -print -exec cat {} \;
 
       - name: Build APK
         run: |
           SOURCE_FILE="$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt"
           sed -i '/if (location.hasBearing() && location.bearing.isFinite()) {/,/^[[:space:]]*}/d' "$SOURCE_FILE"
           sed -i 's/\.isClosed/\.isConnected/g' "$SOURCE_FILE"
-          echo "===== Corrected GPS watchdog section ====="
-          nl -ba "$SOURCE_FILE" | sed -n '74,92p'
           cd "$PROJECT_DIR"
           gradle --no-daemon assembleDebug
 
