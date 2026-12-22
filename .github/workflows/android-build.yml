@@ -243,22 +243,22 @@ jobs:
           source = source.replace(old_resume, new_resume, 1)
           source = source.replace(
               '        val coarseGranted = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED',
-              '        val coarseGranted = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED\\n        android.util.Log.i("MySubaruGPS", "requestLocation fine=$fineGranted coarse=$coarseGranted api=" + Build.VERSION.SDK_INT)',
+              '        val coarseGranted = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED\n        android.util.Log.i("MySubaruGPS", "requestLocation fine=$fineGranted coarse=$coarseGranted api=" + Build.VERSION.SDK_INT)',
               1
           )
           source = source.replace(
               '                locationUpdatesRegistered = true',
-              '                locationUpdatesRegistered = true\\n                android.util.Log.i("MySubaruGPS", "registered provider=$provider")',
+              '                locationUpdatesRegistered = true\n                android.util.Log.i("MySubaruGPS", "registered provider=$provider")',
               1
           )
           source = source.replace(
-              '        } catch (_: SecurityException) {\\n            setStatus("LOCATION PERMISSION REQUIRED")',
-              '        } catch (e: SecurityException) {\\n            android.util.Log.e("MySubaruGPS", "location permission failure", e)\\n            setStatus("LOCATION PERMISSION REQUIRED")',
+              '        } catch (_: SecurityException) {\n            setStatus("LOCATION PERMISSION REQUIRED")',
+              '        } catch (e: SecurityException) {\n            android.util.Log.e("MySubaruGPS", "location permission failure", e)\n            setStatus("LOCATION PERMISSION REQUIRED")',
               1
           )
           source = source.replace(
-              '        } catch (_: Exception) {\\n            setStatus("GPS UNAVAILABLE")',
-              '        } catch (e: Exception) {\\n            android.util.Log.e("MySubaruGPS", "location registration failure", e)\\n            setStatus("GPS UNAVAILABLE")',
+              '        } catch (_: Exception) {\n            setStatus("GPS UNAVAILABLE")',
+              '        } catch (e: Exception) {\n            android.util.Log.e("MySubaruGPS", "location registration failure", e)\n            setStatus("GPS UNAVAILABLE")',
               1
           )
           source_path.write_text(source)
