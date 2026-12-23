@@ -50,6 +50,7 @@ jobs:
           printf "android.useAndroidX=true\nandroid.enableJetifier=true\n" >> "$PROJECT_DIR/gradle.properties"
 
       - name: Inspect launcher startup source
+        continue-on-error: false
         shell: bash
         run: |
           set -euo pipefail
