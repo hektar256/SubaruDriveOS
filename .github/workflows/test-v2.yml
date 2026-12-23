@@ -108,7 +108,13 @@ jobs:
           disable-linux-hw-accel: false
           script: |
             set -euo pipefail
-            APK="$GITHUB_WORKSPACE/$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+            APK="$(find "$GITHUB_WORKSPACE/extracted" -type f -path "*/app/build/outputs/apk/debug/app-debug.apk" -print -quit)"
+            if [ -z "$APK" ] || [ ! -s "$APK" ]; then
+              echo "Built APK not found under $GITHUB_WORKSPACE/extracted"
+              find "$GITHUB_WORKSPACE/extracted" -path "*/build/outputs/apk/*" -type f -print || true
+              exit 1
+            fi
+            echo "Installing APK: $APK"
             mkdir -p "$GITHUB_WORKSPACE/emulator-diagnostics"
             trap 'adb logcat -d > "$GITHUB_WORKSPACE/emulator-diagnostics/logcat.txt" 2>/dev/null || true; adb shell dumpsys activity activities > "$GITHUB_WORKSPACE/emulator-diagnostics/activities.txt" 2>/dev/null || true' EXIT
             timeout 120 adb wait-for-device
@@ -131,10 +137,10 @@ jobs:
           path: emulator-diagnostics/
           if-no-files-found: ignore
 
-      - name: Upload verified APK
-        if: success()
+      - name: Upload built APK for recovery
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: SubaruDriveOS-v2-verified-debug-apk
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          name: SubaruDriveOS-v2-debug-apk
+          path: extracted/**/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
