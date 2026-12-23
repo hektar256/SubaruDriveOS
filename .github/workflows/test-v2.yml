@@ -79,6 +79,28 @@ jobs:
           }
           EOF
 
+      - name: Fix immersive startup ordering before build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          project = Path(os.environ["PROJECT_DIR"])
+          main = project / "app/src/main/java/com/subarudrive/os/MainActivity.kt"
+          source = main.read_text()
+          call = "        enableImmersiveFullscreen()\\n"
+          if source.count(call) < 2:
+              raise SystemExit("Expected onCreate and onResume immersive calls; source layout changed")
+          source = source.replace(call, "", 1)
+          attach = "        setContentView(root)\\n"
+          if source.count(attach) != 1:
+              raise SystemExit("Could not uniquely locate setContentView(root)")
+          source = source.replace(attach, attach + call, 1)
+          main.write_text(source)
+          print("Moved onCreate immersive-mode setup until after setContentView(root)")
+          PY
+
       - name: Build debug APK from v2
         run: |
           set -euo pipefail
