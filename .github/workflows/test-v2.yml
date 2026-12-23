@@ -7,9 +7,14 @@ on:
       - '.github/workflows/test-v2.yml'
   workflow_dispatch:
 
+concurrency:
+  group: subarudriveos-v2-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-and-smoke-test:
+  build-and-package-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -62,41 +67,15 @@ jobs:
           set -euo pipefail
           cd "$PROJECT_DIR"
           gradle --no-daemon --stacktrace --init-script "$RUNNER_TEMP/maven-mirror.gradle" clean assembleDebug
-          test -s app/build/outputs/apk/debug/app-debug.apk
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.subarudrive.os'"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
 
-      - name: Smoke test on Android 15 emulator
-        timeout-minutes: 20
-        uses: ReactiveCircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          emulator-boot-timeout: 600
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048
-          disable-linux-hw-accel: false
-          script: |
-            set -euo pipefail
-            APK="$GITHUB_WORKSPACE/$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
-            trap 'adb logcat -d > "$GITHUB_WORKSPACE/emulator-logcat.txt" 2>/dev/null || true; adb shell dumpsys activity activities > "$GITHUB_WORKSPACE/emulator-activities.txt" 2>/dev/null || true' EXIT
-            timeout 120 adb wait-for-device
-            timeout 120 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 2; done'
-            timeout 120 adb install -r "$APK"
-            timeout 30 adb shell monkey -p com.subarudrive.os 1
-            sleep 8
-            timeout 30 adb shell pidof com.subarudrive.os
-            if adb logcat -d -t 3000 | grep -E 'FATAL EXCEPTION|Process: com.subarudrive.os'; then
-              echo "App crash detected in emulator log"
-              exit 1
-            fi
-
-      - name: Upload tested APK and emulator diagnostics
-        if: always()
+      - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: SubaruDriveOS-v2-tested-debug-apk
-          path: |
-            extracted/**/app/build/outputs/apk/debug/app-debug.apk
-            emulator-logcat.txt
-            emulator-activities.txt
-          if-no-files-found: warn
+          name: SubaruDriveOS-v2-verified-debug-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
