@@ -95,11 +95,11 @@ jobs:
           sudo chmod 666 /dev/kvm
           ls -l /dev/kvm
 
-      - name: Launch app on Android 15 emulator
+      - name: Launch app on Android 10 emulator
         timeout-minutes: 12
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 29
           target: google_apis
           arch: x86_64
           profile: pixel_2
