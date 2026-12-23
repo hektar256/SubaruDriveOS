@@ -85,15 +85,25 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
 
+      - name: Enable KVM access for Android emulator
+        run: |
+          set -euo pipefail
+          if [ ! -e /dev/kvm ]; then
+            echo "KVM device is unavailable on this runner; cannot boot an x86_64 Android emulator."
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+          ls -l /dev/kvm
+
       - name: Launch app on Android 15 emulator
-        timeout-minutes: 10
+        timeout-minutes: 12
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 600
+          emulator-boot-timeout: 300
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048
           disable-linux-hw-accel: false
           script: |
@@ -113,11 +123,18 @@ jobs:
               exit 1
             fi
 
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SubaruDriveOS-v2-emulator-diagnostics
+          path: emulator-diagnostics/
+          if-no-files-found: ignore
+
       - name: Upload verified APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: SubaruDriveOS-v2-verified-debug-apk
-          path: |
-            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
-            emulator-diagnostics/
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
