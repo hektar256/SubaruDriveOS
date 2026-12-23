@@ -65,32 +65,38 @@ jobs:
           test -s app/build/outputs/apk/debug/app-debug.apk
 
       - name: Smoke test on Android 15 emulator
+        timeout-minutes: 20
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 900
+          emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048
           disable-linux-hw-accel: false
           script: |
             set -euo pipefail
             APK="$GITHUB_WORKSPACE/$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
-            adb wait-for-device
-            adb install -r "$APK"
-            adb shell monkey -p com.subarudrive.os 1
+            trap 'adb logcat -d > "$GITHUB_WORKSPACE/emulator-logcat.txt" 2>/dev/null || true; adb shell dumpsys activity activities > "$GITHUB_WORKSPACE/emulator-activities.txt" 2>/dev/null || true' EXIT
+            timeout 120 adb wait-for-device
+            timeout 120 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 2; done'
+            timeout 120 adb install -r "$APK"
+            timeout 30 adb shell monkey -p com.subarudrive.os 1
             sleep 8
-            adb shell pidof com.subarudrive.os
-            if adb logcat -d -t 3000 | grep -E 'FATAL EXCEPTION|Process: com.subarudrive.os' ; then
+            timeout 30 adb shell pidof com.subarudrive.os
+            if adb logcat -d -t 3000 | grep -E 'FATAL EXCEPTION|Process: com.subarudrive.os'; then
               echo "App crash detected in emulator log"
               exit 1
             fi
 
-      - name: Upload tested APK
+      - name: Upload tested APK and emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: SubaruDriveOS-v2-tested-debug-apk
-          path: extracted/**/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            extracted/**/app/build/outputs/apk/debug/app-debug.apk
+            emulator-logcat.txt
+            emulator-activities.txt
           if-no-files-found: warn
