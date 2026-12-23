@@ -55,31 +55,36 @@ jobs:
           set -euo pipefail
           python3 - "$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt" <<'PY'
           from pathlib import Path
+          import re
           import sys
 
           path = Path(sys.argv[1])
           source = path.read_text()
           start = source.find("override fun onCreate")
-          end = source.find("override fun onWindowFocusChanged", start)
-          if start < 0 or end < 0:
-              raise SystemExit("Startup fix stopped: could not identify onCreate/window-focus methods")
+          if start < 0:
+              raise SystemExit("Startup fix stopped: onCreate was not found")
+          next_method = re.search(r"(?m)^\\s*override fun ", source[start + 1:])
+          end = start + 1 + next_method.start() if next_method else len(source)
           block = source[start:end]
-          call = "applyImmersiveMode()"
-          if call not in block:
-              raise SystemExit("Startup fix stopped: expected immersive-mode call was not found inside onCreate")
-          block = block.replace("        applyImmersiveMode()\n", "", 1)
-          attach = "        setContentView(dash)"
-          if block.count(attach) != 1:
-              raise SystemExit("Startup fix stopped: expected exactly one setContentView(dash)")
-          block = block.replace(
-              attach,
-              attach + '\n        // Wait until the decor view is attached before requesting WindowInsetsController.\n'
-                      + '        window.decorView.post { applyImmersiveMode() }',
-              1
-          )
-          source = source[:start] + block + source[end:]
-          if source.index("setContentView(dash)") > source.index("window.decorView.post { applyImmersiveMode() }"):
-              raise SystemExit("Startup fix verification failed: immersive mode still precedes content attachment")
+          if "applyImmersiveMode" not in source:
+              raise SystemExit("Startup fix stopped: immersive-mode function is missing")
+          lines = block.splitlines()
+          lines = [line for line in lines if line.strip() != "applyImmersiveMode()"]
+          content_index = next((i for i, line in enumerate(lines) if re.search(r"\\bsetContentView\\s*\\(", line)), None)
+          if content_index is None:
+              raise SystemExit("Startup fix stopped: no setContentView call found inside onCreate")
+          lines.insert(content_index + 1, "        // Apply immersive mode only after the decor view is attached.")
+          lines.insert(content_index + 2, "        window.decorView.post { applyImmersiveMode() }")
+          fixed_block = "\\n".join(lines)
+          source = source[:start] + fixed_block + source[end:]
+          fixed_start = source.find("override fun onCreate")
+          fixed_end_match = re.search(r"(?m)^\\s*override fun ", source[fixed_start + 1:])
+          fixed_end = fixed_start + 1 + fixed_end_match.start() if fixed_end_match else len(source)
+          fixed_on_create = source[fixed_start:fixed_end]
+          content_pos = fixed_on_create.find("setContentView")
+          immersive_pos = fixed_on_create.find("window.decorView.post { applyImmersiveMode() }")
+          if content_pos < 0 or immersive_pos < content_pos:
+              raise SystemExit("Startup fix verification failed: immersive call is not after content attachment")
           path.write_text(source)
           print("Applied and verified deferred immersive-mode startup.")
           PY
