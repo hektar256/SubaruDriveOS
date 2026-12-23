@@ -49,39 +49,16 @@ jobs:
         run: |
           printf "android.useAndroidX=true\nandroid.enableJetifier=true\n" >> "$PROJECT_DIR/gradle.properties"
 
-      - name: Fix Android 11+ startup window ordering
+      - name: Inspect launcher startup source
         shell: bash
         run: |
           set -euo pipefail
-          python3 - "$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt" <<'PY'
-          from pathlib import Path
-          import sys
-
-          path = Path(sys.argv[1])
-          lines = path.read_text().splitlines()
-          start = next((i for i, line in enumerate(lines) if "override fun onCreate" in line), None)
-          if start is None:
-              raise SystemExit("Startup fix stopped: onCreate was not found")
-          end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("override fun ")), len(lines))
-          block = lines[start:end]
-          if not any("applyImmersiveMode" in line for line in lines):
-              raise SystemExit("Startup fix stopped: immersive-mode function is missing")
-          block = [line for line in block if line.strip() != "applyImmersiveMode()"]
-          content_index = next((i for i, line in enumerate(block) if "setContentView" in line), None)
-          if content_index is None:
-              raise SystemExit("Startup fix stopped: no setContentView call found inside onCreate")
-          block.insert(content_index + 1, "        // Apply immersive mode only after the decor view is attached.")
-          block.insert(content_index + 2, "        window.decorView.post { applyImmersiveMode() }")
-          lines[start:end] = block
-          fixed_end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("override fun ")), len(lines))
-          fixed_block = lines[start:fixed_end]
-          content_pos = next((i for i, line in enumerate(fixed_block) if "setContentView" in line), -1)
-          immersive_pos = next((i for i, line in enumerate(fixed_block) if "window.decorView.post { applyImmersiveMode() }" in line), -1)
-          if content_pos < 0 or immersive_pos <= content_pos:
-              raise SystemExit("Startup fix verification failed: immersive call is not after content attachment")
-          path.write_text(chr(10).join(lines) + chr(10))
-          print("Applied and verified deferred immersive-mode startup.")
-          PY
+          MAIN="$PROJECT_DIR/app/src/main/java/com/subarudrive/os/MainActivity.kt"
+          test -f "$MAIN"
+          echo "===== MainActivity startup source ====="
+          grep -n -E 'onCreate|setContentView|WindowInsets|immersive|decorView|finish\(|throw |catch \(' "$MAIN" || true
+          echo "===== MainActivity complete source ====="
+          sed -n '1,280p' "$MAIN"
 
       - name: Configure Maven Central mirror
         run: |
