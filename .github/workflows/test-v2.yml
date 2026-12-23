@@ -67,13 +67,13 @@ jobs:
           call = "applyImmersiveMode()"
           if call not in block:
               raise SystemExit("Startup fix stopped: expected immersive-mode call was not found inside onCreate")
-          block = block.replace("        applyImmersiveMode()\\n", "", 1)
+          block = block.replace("        applyImmersiveMode()\n", "", 1)
           attach = "        setContentView(dash)"
           if block.count(attach) != 1:
               raise SystemExit("Startup fix stopped: expected exactly one setContentView(dash)")
           block = block.replace(
               attach,
-              attach + '\\n        // Wait until the decor view is attached before requesting WindowInsetsController.\\n'
+              attach + '\n        // Wait until the decor view is attached before requesting WindowInsetsController.\n'
                       + '        window.decorView.post { applyImmersiveMode() }',
               1
           )
