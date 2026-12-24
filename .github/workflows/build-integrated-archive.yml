@@ -43,6 +43,21 @@ jobs:
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Package extracted source for implementation review
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip -qr "$GITHUB_WORKSPACE/subaru-source-review.zip" . \
+            -x 'node_modules/*' 'android/.gradle/*' 'android/app/build/*' 'dist/*'
+
+      - name: Upload extracted source for implementation review
+        uses: actions/upload-artifact@v4
+        with:
+          name: SubaruDriveOS-source-review
+          path: subaru-source-review.zip
+          if-no-files-found: error
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
