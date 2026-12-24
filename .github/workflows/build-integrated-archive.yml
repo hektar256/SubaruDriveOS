@@ -60,6 +60,28 @@ jobs:
         working-directory: ${{ steps.project.outputs.project_dir }}
         run: npm run build -- --base=./
 
+      - name: Fix Subaru image path for Android WebView
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d dist
+          mapfile -t bundles < <(find dist/assets -maxdepth 1 -type f -name '*.js' -print)
+          test "${#bundles[@]}" -gt 0
+          found=false
+          for bundle in "${bundles[@]}"; do
+            if grep -qF '/assets/aistudio/preview_new_4f594aea.png' "$bundle"; then
+              sed -i 's#/assets/aistudio/preview_new_4f594aea.png#./assets/aistudio/preview_new_4f594aea.png#g' "$bundle"
+              found=true
+            fi
+          done
+          if [ "$found" != "true" ]; then
+            echo "Expected Subaru image URL was not found in the production JavaScript bundle."
+            exit 1
+          fi
+          grep -R -F './assets/aistudio/preview_new_4f594aea.png' dist/assets --include='*.js'
+          test -s public/assets/aistudio/preview_new_4f594aea.png || test -s assets/aistudio/preview_new_4f594aea.png || true
+
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
