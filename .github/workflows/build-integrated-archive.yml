@@ -1,0 +1,137 @@
+name: Build and test uploaded SubaruDriveOS project
+
+on:
+  push:
+    paths:
+      - 'SubaruDriveOS-integrated-source.zip'
+      - '.github/workflows/build-integrated-archive.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      project_dir: ${{ steps.project.outputs.project_dir }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract uploaded project archive
+        id: project
+        shell: bash
+        run: |
+          mkdir -p extracted-project
+          unzip -q SubaruDriveOS-integrated-source.zip -d extracted-project
+          PACKAGE_FILE="$(find extracted-project -name package.json -type f -print -quit)"
+          if [ -z "$PACKAGE_FILE" ]; then
+            echo "package.json was not found in the uploaded archive."
+            exit 1
+          fi
+          PROJECT_DIR="$(dirname "$PACKAGE_FILE")"
+          if [ ! -d "$PROJECT_DIR/android" ]; then
+            echo "Android project folder was not found beside package.json."
+            exit 1
+          fi
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install JavaScript dependencies
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: npm install --no-audit --no-fund
+
+      - name: Run lint
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: npm run lint
+
+      - name: Build web application
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: npm run build
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: gradle --no-daemon --stacktrace -p android clean assembleDebug
+
+      - name: Verify APK exists
+        id: apk
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        shell: bash
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          echo "apk_path=$PWD/$APK" >> "$GITHUB_OUTPUT"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SubaruDriveOS-integrated-debug-apk
+          path: ${{ steps.apk.outputs.apk_path }}
+          if-no-files-found: error
+
+  emulator-tests:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [29, 35, 36]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built APK
+        uses: actions/download-artifact@v4
+        with:
+          name: SubaruDriveOS-integrated-debug-apk
+          path: apk
+
+      - name: Run Android emulator test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim
+          disable-animations: true
+          script: |
+            adb install -r apk/app-debug.apk
+            adb shell am force-stop com.subaruimpreza.headunit || true
+            adb shell monkey -p com.subaruimpreza.headunit 1
+            sleep 12
+            adb shell pidof com.subaruimpreza.headunit
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'
+            mkdir -p emulator-screenshots
+            adb exec-out screencap -p > emulator-screenshots/api-${{ matrix.api-level }}.png
+
+      - name: Upload emulator screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SubaruDriveOS-emulator-api-${{ matrix.api-level }}-screenshot
+          path: emulator-screenshots/*.png
+          if-no-files-found: ignore
