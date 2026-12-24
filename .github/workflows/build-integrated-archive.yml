@@ -58,7 +58,7 @@ jobs:
 
       - name: Build web application
         working-directory: ${{ steps.project.outputs.project_dir }}
-        run: npm run build
+        run: npm run build -- --base=./
 
       - name: Set up JDK
         uses: actions/setup-java@v4
