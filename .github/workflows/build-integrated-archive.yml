@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Prevent future pushes from leaving duplicate emulator runs consuming runner time.
+concurrency:
+  group: subaru-integrated-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -97,6 +102,7 @@ jobs:
   emulator-tests:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       # Run Android 10 alone first. Add API 35 and 36 only after API 29 passes.
@@ -111,6 +117,13 @@ jobs:
         with:
           name: SubaruDriveOS-integrated-debug-apk
           path: apk
+
+      # Persist the large Android 10 system image between workflow runs.
+      - name: Cache Android 10 system image
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.ANDROID_HOME }}/system-images
+          key: subaru-android-10-system-image-${{ runner.os }}-api29
 
       - name: Run Android emulator test
         uses: reactivecircus/android-emulator-runner@v2
