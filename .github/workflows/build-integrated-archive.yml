@@ -99,48 +99,48 @@ jobs:
           h = h.replace('<div id="root"></div>', '<div id="root"><div style="color:#9fcfff;background:#000;height:100vh;display:flex;align-items:center;justify-content:center;font:16px sans-serif">Loading Subaru dashboard…</div></div>\n    <script>window.onerror=function(m,u,l,c,e){var r=document.getElementById("root");if(r)r.innerHTML="<div style=\'padding:24px;color:#ffb0b0;background:#080808;font:16px sans-serif\'>Subaru dashboard could not start. Error: "+String(m)+"</div>";};window.onunhandledrejection=function(e){var r=document.getElementById("root");if(r)r.innerHTML="<div style=\'padding:24px;color:#ffb0b0;background:#080808;font:16px sans-serif\'>Dashboard startup error: "+String(e.reason)+"</div>";};</script>')
           html.write_text(h)
 
-          # Make the scaled 16:9 stage occupy its true visual dimensions in flex layout.
-          # CSS transforms do not change layout size, so use a scaled outer frame and
-          # a fixed logical canvas anchored at its top-left to prevent viewport drift.
+          # Keep the scaled canvas aligned by giving its wrapper the scaled layout size.
           app = root / "src/App.tsx"
           a = app.read_text()
-          old_open = """      <div
-        className="relative bg-black overflow-hidden shrink-0"
-        style={{
-          width: `${LOGICAL_WIDTH}px`,
-          height: `${LOGICAL_HEIGHT}px`,
-          transform: `scale(${scale})`,
-          transformOrigin: 'center center',
-        }}
-      >"""
-          new_open = """      <div
-        className="relative shrink-0"
-        style={{
-          width: `${LOGICAL_WIDTH * scale}px`,
-          height: `${LOGICAL_HEIGHT * scale}px`,
-        }}
-      >
-        <div
-          className="absolute left-0 top-0 relative bg-black overflow-hidden"
-          style={{
-            width: `${LOGICAL_WIDTH}px`,
-            height: `${LOGICAL_HEIGHT}px`,
-            transform: `scale(${scale})`,
-            transformOrigin: 'top left',
-          }}
-        >"""
+          old_open = "\n".join([
+              "      <div",
+              "        className=\"relative bg-black overflow-hidden shrink-0\"",
+              "        style={{",
+              "          width: `${LOGICAL_WIDTH}px`,",
+              "          height: `${LOGICAL_HEIGHT}px`,",
+              "          transform: `scale(${scale})`,",
+              "          transformOrigin: 'center center',",
+              "        }}",
+              "      >",
+          ])
+          new_open = "\n".join([
+              "      <div",
+              "        className=\"relative shrink-0\"",
+              "        style={{",
+              "          width: `${LOGICAL_WIDTH * scale}px`,",
+              "          height: `${LOGICAL_HEIGHT * scale}px`,",
+              "        }}",
+              "      >",
+              "        <div",
+              "          className=\"bg-black overflow-hidden\"",
+              "          style={{",
+              "            position: 'absolute',",
+              "            left: 0,",
+              "            top: 0,",
+              "            width: `${LOGICAL_WIDTH}px`,",
+              "            height: `${LOGICAL_HEIGHT}px`,",
+              "            transform: `scale(${scale})`,",
+              "            transformOrigin: 'top left',",
+              "          }}",
+              "        >",
+          ])
           if old_open not in a:
-            raise SystemExit("Could not locate exact dashboard stage opening; refusing unsafe layout edit.")
+              raise SystemExit("Could not locate dashboard stage opening; refusing unsafe layout edit.")
           a = a.replace(old_open, new_open, 1)
-          old_close = """        )}
-      </div>
-    </main>"""
-          new_close = """        )}
-        </div>
-      </div>
-    </main>"""
+          old_close = "\n".join(["        )}", "      </div>", "    </main>"])
+          new_close = "\n".join(["        )}", "        </div>", "      </div>", "    </main>"])
           if old_close not in a:
-            raise SystemExit("Could not locate exact dashboard stage closing; refusing unsafe layout edit.")
+              raise SystemExit("Could not locate dashboard stage closing; refusing unsafe layout edit.")
           a = a.replace(old_close, new_close, 1)
           app.write_text(a)
           PY
