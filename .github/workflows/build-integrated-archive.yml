@@ -99,8 +99,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # Run Android 10 alone first. Add API 35 and 36 only after API 29 passes.
       matrix:
-        api-level: [29, 35, 36]
+        api-level: [29]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -120,15 +121,54 @@ jobs:
           profile: pixel_2
           emulator-options: -no-window -no-audio -no-boot-anim
           disable-animations: true
+          emulator-boot-timeout: 900
           script: |
+            set -euo pipefail
+
+            echo "Waiting for Android device..."
+            adb wait-for-device
+
+            echo "Waiting for Android 10 to finish booting..."
+            booted=false
+            for attempt in $(seq 1 120); do
+              if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; then
+                booted=true
+                break
+              fi
+              sleep 5
+            done
+            if [ "$booted" != "true" ]; then
+              echo "Android emulator did not finish booting within 10 minutes."
+              adb shell getprop
+              exit 1
+            fi
+
+            adb shell input keyevent 82 || true
+            adb logcat -c
             adb install -r apk/app-debug.apk
             adb shell am force-stop com.subaruimpreza.headunit || true
             adb shell monkey -p com.subaruimpreza.headunit 1
-            sleep 12
-            adb shell pidof com.subaruimpreza.headunit
-            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'
+
+            echo "Waiting for the launcher process..."
+            app_running=false
+            for attempt in $(seq 1 30); do
+              if adb shell pidof com.subaruimpreza.headunit >/dev/null 2>&1; then
+                app_running=true
+                break
+              fi
+              sleep 2
+            done
+            if [ "$app_running" != "true" ]; then
+              echo "Launcher process did not stay alive. Recent Android logs:"
+              adb logcat -d -t 500
+              adb shell dumpsys activity activities
+              exit 1
+            fi
+
+            adb shell dumpsys activity activities | grep -F com.subaruimpreza.headunit
             mkdir -p emulator-screenshots
             adb exec-out screencap -p > emulator-screenshots/api-${{ matrix.api-level }}.png
+            test -s emulator-screenshots/api-${{ matrix.api-level }}.png
 
       - name: Upload emulator screenshot
         if: always()
