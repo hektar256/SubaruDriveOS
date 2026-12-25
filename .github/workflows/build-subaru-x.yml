@@ -22,7 +22,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract uploaded UI project
+      - name: Extract uploaded UI project and set app label
         shell: bash
         run: |
           set -euo pipefail
@@ -40,16 +40,18 @@ jobs:
           import pathlib, re, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
-          s, n = re.subn(r'(<application\\b[^>]*?\\bandroid:label=)["\\'][^"\\']*["\\']', r'\\1"SubaruDriveOS X"', s, count=1)
+          s, n = re.subn(r"""(android:label\s*=\s*)["'][^"']*["']""", r'\1"SubaruDriveOS X"', s, count=1)
           if not n:
-              s, n = re.subn(r'<application\\b', '<application android:label="SubaruDriveOS X"', s, count=1)
+              s, n = re.subn(r'<application\b', '<application android:label="SubaruDriveOS X"', s, count=1)
           if not n:
               raise SystemExit("Could not locate application element in AndroidManifest.xml")
           p.write_text(s)
           PY
           sed -i 's#Subaru Impreza Head Unit#SubaruDriveOS X#g' "$PROJECT_DIR"/android/app/src/main/res/values*/strings.xml 2>/dev/null || true
-          echo "Icon candidates in uploaded project:"
-          find "$PROJECT_DIR" -type f | grep -Ei '/([^/]*(icon|launcher|logo)[^/]*|[^/]*subaru[^/]*\\.(png|webp|jpg|jpeg))
+          echo "Launcher/icon candidates in uploaded project:"
+          find "$PROJECT_DIR/android/app/src/main" -type f | grep -Ei '(icon|launcher|logo|mipmap)' | head -60 || true
+          echo "Manifest application entry:"
+          grep -o '<application[^>]*>' "$MANIFEST" | head -1
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -68,9 +70,7 @@ jobs:
           node -e "const p=require('./package.json'); if(!p.scripts?.build) process.exit(2)"
           npm run build -- --base=./ --target=chrome74
           test -d dist
-          mkdir -p android/app/src/main/assets/www
-          rm -rf android/app/src/main/assets/www/*
-          cp -a dist/. android/app/src/main/assets/www/
+          sed -i 's#Subaru Impreza Head Unit#SubaruDriveOS X#g' dist/index.html
           python3 - <<'PY'
           from pathlib import Path
           root = Path("dist")
@@ -81,19 +81,20 @@ jobs:
                       s = p.read_text()
                   except UnicodeDecodeError:
                       continue
-                  # The dashboard runs at file:///android_asset/www/index.html.
-                  # Root-absolute /assets URLs escape that directory; use local relative URLs.
+                  # Android WebView loads file:///android_asset/www/index.html.
+                  # Convert root-absolute dashboard assets into paths local to that page.
                   t = s.replace("/assets/", "./assets/")
                   if t != s:
                       p.write_text(t)
                       changed += 1
           print(f"Rebased local asset references in {changed} built files")
           PY
+          mkdir -p android/app/src/main/assets/www
           rm -rf android/app/src/main/assets/www/*
           cp -a dist/. android/app/src/main/assets/www/
           test -s android/app/src/main/assets/www/index.html
           test -s android/app/src/main/assets/www/assets/impreza_hero_hd.webp
-          grep -q 'SubaruDriveOS X' android/app/src/main/assets/www/index.html || true
+          grep -q './assets/impreza_hero_hd.webp' android/app/src/main/assets/www/assets/*.js
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -130,74 +131,6 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee apk-metadata.txt
           grep -q "package: name='com.subaruimpreza.headunit'" apk-metadata.txt
           grep -q "application-label:SubaruDriveOS X" apk-metadata.txt
-          mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk" | tee "$GITHUB_WORKSPACE/output/SHA256SUMS.txt"
-
-      - name: Upload finished APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: SubaruDriveOS-X-debug-APK
-          path: output/*
-          if-no-files-found: error
- | head -40 || true
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Install web dependencies
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund --legacy-peer-deps
-
-      - name: Build web dashboard for Android WebView 74
-        working-directory: ${{ env.PROJECT_DIR }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          node -e "const p=require('./package.json'); if(!p.scripts?.build) process.exit(2)"
-          npm run build -- --base=./
-          test -d dist
-          mkdir -p android/app/src/main/assets/www
-          rm -rf android/app/src/main/assets/www/*
-          cp -a dist/. android/app/src/main/assets/www/
-          test -s android/app/src/main/assets/www/index.html
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Configure Android SDK
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
-          echo "/usr/local/lib/android/sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "/usr/local/lib/android/sdk/platform-tools" >> "$GITHUB_PATH"
-          (set +o pipefail; yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null)
-          /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-
-      - name: Build debug APK
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle --no-daemon --stacktrace -p android clean assembleDebug
-
-      - name: Verify APK and Android compatibility metadata
-        working-directory: ${{ env.PROJECT_DIR }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee apk-metadata.txt
-          grep -q "package: name='com.subaruimpreza.headunit'" apk-metadata.txt
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk"
           sha256sum "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk" | tee "$GITHUB_WORKSPACE/output/SHA256SUMS.txt"
