@@ -142,16 +142,11 @@ jobs:
           if old_close not in a:
               raise SystemExit("Could not locate dashboard stage closing; refusing unsafe layout edit.")
           a = a.replace(old_close, new_close, 1)
-          # Preserve the complete 1600x900 coordinate system. Scale the
-          # whole dashboard into the upper 75% of the panel; do not shorten
-          # the logical canvas, which shifts/crops every percentage-positioned item.
+          # Keep the dashboard's 1600px-wide, 675px-high upper-panel coordinate
+          # space. This fills the available width and leaves the OEM lower dock clear.
           if "const LOGICAL_HEIGHT = 900;" not in a:
               raise SystemExit("Expected 16:9 logical canvas height was not found.")
-          old_scale = """        window.innerHeight / LOGICAL_HEIGHT,"""
-          new_scale = """        (window.innerHeight * 0.75) / LOGICAL_HEIGHT,"""
-          if old_scale not in a:
-              raise SystemExit("Could not locate dashboard scale calculation.")
-          a = a.replace(old_scale, new_scale, 1)
+          a = a.replace("const LOGICAL_HEIGHT = 900;", "const LOGICAL_HEIGHT = 675;", 1)
           old_main = 'className="fixed inset-0 flex items-center justify-center bg-black overflow-hidden"'
           new_main = 'className="fixed inset-0 flex items-start justify-center bg-black overflow-hidden"'
           if old_main not in a:
@@ -170,26 +165,72 @@ jobs:
               raise SystemExit("Could not locate gauge sizing rule.")
           gauge.write_text(g.replace(old_gauge, new_gauge, 1))
 
+          # Preserve the original car's proportions using a crop of the source
+          # artwork. The upper dashboard window is wide and shallow, so the
+          # crop is contained rather than stretched to fill it.
+          hero = root / "src/components/HeroStage.tsx"
+          h = hero.read_text()
+          h = h.replace(
+              'src="/assets/aistudio/preview_new_4f594aea.png"',
+              'src="/assets/aistudio/subaru-impreza-crop.png"',
+              1
+          )
+          old_image_size = """              width: '227.2727%',
+              height: '276.2431%',
+              left: '-63.6364%',
+              top: '-86.1878%',"""
+          new_image_size = """              width: '100%',
+              height: '100%',
+              left: '0%',
+              top: '0%',
+              objectFit: 'contain',
+              objectPosition: 'center',"""
+          if old_image_size not in h:
+              raise SystemExit("Could not locate original Subaru image crop sizing.")
+          h = h.replace(old_image_size, new_image_size, 1)
+          h = h.replace(
+              "              filter: `drop-shadow(0 0 12px ${defaultBlue.glowSoft})`,",
+              "              filter: 'none',",
+              1
+          )
+          hero.write_text(h)
+
           # Old WebView SVG filter bounds can appear as opaque white rectangles.
           # Keep gradients and line art, but disable SVG filter effects. Exclude
           # the bottom dock, which is already rendering correctly.
           css = root / "src/index.css"
           s = css.read_text()
           s += """
-          /* Android WebView 74 SVG compatibility: avoid opaque filter tiles. */
-          svg:not(.dock-svg),
-          svg:not(.dock-svg) * {
+          /* WebView 74 SVG filter compatibility: avoid opaque white tiles. */
+          header svg, header svg *,
+          section[aria-label="Vehicle readouts"] svg,
+          section[aria-label="Vehicle readouts"] svg *,
+          button[aria-label="Toggle Cobalt Blue or Crimson Red theme"] svg,
+          button[aria-label="Toggle Cobalt Blue or Crimson Red theme"] svg *,
+          .cluster-gauge svg, .cluster-gauge svg * {
             filter: none !important;
             background-color: transparent !important;
           }
           """
           css.write_text(s)
-          dock = root / "src/components/BottomDock.tsx"
-          if dock.exists():
-              d = dock.read_text()
-              d = d.replace("<svg ", '<svg className="dock-svg" ', 1)
-              dock.write_text(d)
+          g = gauge.read_text()
+          g = g.replace(
+              'className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-opacity duration-200"',
+              'className="cluster-gauge pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-opacity duration-200"',
+              1
+          )
+          gauge.write_text(g)
           PY
+
+      - name: Prepare undistorted Subaru car crop
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p public/assets/aistudio
+          command -v convert >/dev/null
+          convert public/assets/aistudio/preview_new_4f594aea.png -crop 708x330+482+300 +repage public/assets/aistudio/subaru-impreza-crop.png
+          test -s public/assets/aistudio/subaru-impreza-crop.png
 
       - name: Package extracted source for implementation review
         working-directory: ${{ steps.project.outputs.project_dir }}
