@@ -239,8 +239,8 @@ jobs:
               1
           )
           c = c.replace(
-              "style={{ top: '50%',\n        height: '20%',",
-              "style={{ top: '50%',\n        height: '20%',",
+              "height: '20%',\n        opacity,",
+              "height: '20%',\n        zIndex: 34,\n        opacity,",
               1
           )
           cards.write_text(c)
