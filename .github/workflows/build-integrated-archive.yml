@@ -294,6 +294,34 @@ jobs:
               1
           )
           gauge.write_text(g)
+
+          # Reapply the known-good Build 14 safe-area geometry, but avoid
+          # percentage/translate centering that can drift in old Android WebView.
+          # The 1600x675 logical stage maps these dial centers to x=232/1368,
+          # y=290; each dial is a fixed 456px square and scales with the stage.
+          g = gauge.read_text()
+          old_geometry = """left: isTach ? '15%' : '85%',
+        top: '42%',
+        width: '380px',
+        height: '380px',"""
+          new_geometry = """left: isTach ? '4px' : '1144px',
+        top: '62px',
+        width: '456px',
+        height: '456px',"""
+          if old_geometry not in g:
+              raise SystemExit("Could not locate current gauge geometry; refusing unsafe alignment edit.")
+          g = g.replace(old_geometry, new_geometry, 1)
+          g = g.replace(
+              "transform: 'translate(-50%, -50%)',",
+              "transform: 'none',",
+              1
+          )
+          g = g.replace(
+              'className="cluster-gauge pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-opacity duration-200"',
+              'className="cluster-gauge pointer-events-none absolute transition-opacity duration-200"',
+              1
+          )
+          gauge.write_text(g)
           PY
 
       - name: Prepare undistorted Subaru car crop
@@ -474,6 +502,13 @@ jobs:
               adb shell getprop
               exit 1
             fi
+
+            # Match the physical head-unit panel resolution before launching.
+            adb shell wm size 1280x720
+            adb shell wm density 160
+            adb shell settings put system accelerometer_rotation 0 || true
+            adb shell settings put system user_rotation 1 || true
+            sleep 3
 
             adb shell input keyevent 82 || true
             adb logcat -c
