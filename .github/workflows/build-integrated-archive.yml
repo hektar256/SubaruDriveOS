@@ -367,6 +367,42 @@ jobs:
           g = g.replace(old_gauge, new_gauge, 1)
           gauge.write_text(g)
 
+          # Keep each gauge wholly inside its outer side column, centered
+          # beside rather than on top of the central Subaru artwork.
+          gauge = root / "src/components/ClusterGauge.tsx"
+          g = gauge.read_text()
+          old_geometry = "\n".join([
+              "left: isTach ? '15px' : '1205px',",
+              "        top: '62px',",
+              "        width: '380px',",
+              "        height: '380px',",
+          ])
+          new_geometry = "\n".join([
+              "left: isTach ? '20px' : '1350px',",
+              "        top: '134px',",
+              "        width: '230px',",
+              "        height: '230px',",
+          ])
+          if old_geometry not in g:
+              raise SystemExit("Could not locate current gauge geometry; refusing unsafe independent-gauge edit.")
+          gauge.write_text(g.replace(old_geometry, new_geometry, 1))
+
+          # Lower the readout panel slightly while keeping its bottom edge
+          # exactly flush with the dock's 83.2% top edge.
+          cards = root / "src/components/SubCardsBar.tsx"
+          c = cards.read_text()
+          old_band = "\n".join([
+              "        top: '66.4%',",
+              "        height: '16.8%',",
+          ])
+          new_band = "\n".join([
+              "        top: '68%',",
+              "        height: '15.2%',",
+          ])
+          if old_band not in c:
+              raise SystemExit("Could not locate current telemetry band; refusing unsafe panel alignment edit.")
+          cards.write_text(c.replace(old_band, new_band, 1))
+
           PY
 
       - name: Prepare undistorted Subaru car crop
