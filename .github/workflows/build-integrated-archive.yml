@@ -446,7 +446,7 @@ jobs:
           if-no-files-found: error
 
   emulator-tests:
-    if: false
+    if: ${{ needs.build.result == 'success' }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 35
