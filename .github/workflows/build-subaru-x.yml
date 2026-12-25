@@ -98,14 +98,21 @@ jobs:
                       s = p.read_text()
                   except UnicodeDecodeError:
                       continue
-                  # Android WebView loads file:///android_asset/www/index.html.
-                  # Convert root-absolute dashboard assets into paths local to that page.
-                  t = s.replace("/assets/", "./assets/")
+                  # The WebView page is /android_asset/www/index.html, so every
+                  # built asset must resolve inside /android_asset/www/assets/.
+                  t = s.replace("../assets/", "./assets/")
+                  t = t.replace('="/assets/', '="./assets/')
+                  t = t.replace("='/assets/", "='./assets/")
                   if t != s:
                       p.write_text(t)
                       changed += 1
-          print(f"Rebased local asset references in {changed} built files")
+          print(f"Normalized local asset references in {changed} built files")
           PY
+          echo "Built HTML asset paths:"
+          grep -Eo '(src|href)="[^"]+"' dist/index.html
+          ! grep -Eq '(src|href)="\.\./assets/' dist/index.html
+          grep -q 'src="./assets/' dist/index.html
+          grep -q 'href="./assets/' dist/index.html
           mkdir -p android/app/src/main/assets/www
           rm -rf android/app/src/main/assets/www/*
           cp -a dist/. android/app/src/main/assets/www/
