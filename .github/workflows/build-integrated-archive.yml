@@ -178,7 +178,7 @@ jobs:
           import re
           h, image_count = re.subn(
               r"width: '227.2727%',\s*height: '276.2431%',\s*left: '-63.6364%',\s*top: '-86.1878%',",
-              "\\n".join([
+              "\n".join([
                   "width: '100%',",
                   "              height: '100%',",
                   "              left: '0%',",
