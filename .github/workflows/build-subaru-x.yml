@@ -62,7 +62,7 @@ jobs:
             unzip -Z1 "$z" | grep -Ei '(^|/)(mipmap[^/]*/|[^/]*(ic_launcher|app_icon|launcher_icon)[^/]*\\.(png|webp|xml)$)' | head -30 || true
           done
           echo "MainActivity WebView implementation:"
-          find "$PROJECT_DIR/android/app/src/main/java" -name MainActivity.kt -exec sed -n '1,260p' {} ;
+          sed -n '1,300p' "$PROJECT_DIR/android/app/src/main/java/com/subaruimpreza/headunit/MainActivity.kt"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
