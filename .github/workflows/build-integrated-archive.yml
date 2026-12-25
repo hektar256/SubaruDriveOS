@@ -177,8 +177,15 @@ jobs:
           )
           import re
           h, image_count = re.subn(
-              r"width: '227.2727%',\\s*height: '276.2431%',\\s*left: '-63.6364%',\\s*top: '-86.1878%',",
-              "width: '100%',\\n              height: '100%',\\n              left: '0%',\\n              top: '0%',\\n              objectFit: 'contain',\\n              objectPosition: 'center',",
+              r"width: '227.2727%',\s*height: '276.2431%',\s*left: '-63.6364%',\s*top: '-86.1878%',",
+              "\\n".join([
+                  "width: '100%',",
+                  "              height: '100%',",
+                  "              left: '0%',",
+                  "              top: '0%',",
+                  "              objectFit: 'contain',",
+                  "              objectPosition: 'center',",
+              ]),
               h,
               count=1
           )
