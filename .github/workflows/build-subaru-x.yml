@@ -163,6 +163,48 @@ jobs:
           cp "$APK" "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk"
           sha256sum "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk" | tee "$GITHUB_WORKSPACE/output/SHA256SUMS.txt"
 
+      - name: Run Android 10 virtual head-unit test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            mkdir -p "$GITHUB_WORKSPACE/emulator-test"
+            adb shell wm size 1536x864
+            adb shell wm density 240
+            adb shell settings put system font_scale 1.0
+            adb install -r "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk"
+            adb shell pm grant com.subaruimpreza.headunit android.permission.ACCESS_FINE_LOCATION || true
+            adb shell pm grant com.subaruimpreza.headunit android.permission.ACCESS_COARSE_LOCATION || true
+            adb logcat -c
+            adb shell monkey -p com.subaruimpreza.headunit 1
+            sleep 25
+            adb shell dumpsys activity activities > "$GITHUB_WORKSPACE/emulator-test/activities.txt"
+            adb shell dumpsys webviewupdate > "$GITHUB_WORKSPACE/emulator-test/webview-provider.txt" || true
+            adb logcat -d -v time > "$GITHUB_WORKSPACE/emulator-test/logcat.txt"
+            adb shell screencap -p /sdcard/subaru-dashboard.png
+            adb pull /sdcard/subaru-dashboard.png "$GITHUB_WORKSPACE/emulator-test/dashboard.png"
+            adb shell dumpsys meminfo com.subaruimpreza.headunit > "$GITHUB_WORKSPACE/emulator-test/memory.txt" || true
+            grep -q 'com.subaruimpreza.headunit' "$GITHUB_WORKSPACE/emulator-test/activities.txt"
+            if grep -E 'FATAL EXCEPTION|Process: com.subaruimpreza.headunit.*died|Fatal signal' "$GITHUB_WORKSPACE/emulator-test/logcat.txt"; then
+              echo "App crash detected in Android 10 emulator"
+              exit 1
+            fi
+            echo "Android 10 emulator launch test passed; inspect screenshot and logs for dashboard rendering."
+
+      - name: Upload emulator test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SubaruDriveOS-X-Android10-emulator-test
+          path: emulator-test/
+          if-no-files-found: warn
+
       - name: Upload finished APK
         uses: actions/upload-artifact@v4
         with:
