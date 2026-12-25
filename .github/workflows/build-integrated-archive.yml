@@ -327,6 +327,25 @@ jobs:
           )
           gauge.write_text(g)
 
+          # Move the complete telemetry strip lower so its lower rail sits
+          # immediately above the existing six-button launcher dock. Keep
+          # all card artwork and internal spacing unchanged; the dock itself
+          # is deliberately not modified.
+          cards = root / "src/components/SubCardsBar.tsx"
+          c = cards.read_text()
+          old_band = "\n".join([
+              "        top: '50%',",
+              "        height: '20%',",
+          ])
+          new_band = "\n".join([
+              "        top: '64%',",
+              "        height: '18%',",
+          ])
+          if old_band not in c:
+              raise SystemExit("Could not locate telemetry strip band; refusing unsafe position edit.")
+          c = c.replace(old_band, new_band, 1)
+          cards.write_text(c)
+
           PY
 
       - name: Prepare undistorted Subaru car crop
