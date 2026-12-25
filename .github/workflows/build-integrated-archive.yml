@@ -403,6 +403,40 @@ jobs:
               raise SystemExit("Could not locate current telemetry band; refusing unsafe panel alignment edit.")
           cards.write_text(c.replace(old_band, new_band, 1))
 
+
+          # Increase the gauges from the undersized 230px version while keeping
+          # them in the two outer columns, clear of the central Subaru artwork.
+          gauge = root / "src/components/ClusterGauge.tsx"
+          g = gauge.read_text()
+          old_geometry = "\n".join([
+              "left: isTach ? '20px' : '1350px',",
+              "        top: '134px',",
+              "        width: '230px',",
+              "        height: '230px',",
+          ])
+          new_geometry = "\n".join([
+              "left: isTach ? '4px' : '1316px',",
+              "        top: '112px',",
+              "        width: '280px',",
+              "        height: '280px',",
+          ])
+          if old_geometry not in g:
+              raise SystemExit("Could not locate Build 36 gauge geometry; refusing unsafe resize.")
+          gauge.write_text(g.replace(old_geometry, new_geometry, 1))
+
+          # Make each bottom launcher control a compact square tile with
+          # rounded corners rather than a wide pill. Keep the six positions,
+          # dock height, colors, icons and click actions unchanged.
+          dock = root / "src/components/BottomDock.tsx"
+          d = dock.read_text()
+          if "width: '15.1%'," not in d or "height: '94%'," not in d:
+              raise SystemExit("Could not locate expected dock button dimensions.")
+          d = d.replace("width: '15.1%',", "width: '6%',", 1)
+          d = d.replace("rounded-[34px]", "rounded-[18px]", 1)
+          d = d.replace("h-[50px] w-[50px]", "h-[44px] w-[44px]", 1)
+          d = d.replace("text-[24px]", "text-[18px]", 1)
+          dock.write_text(d)
+
           PY
 
       - name: Prepare undistorted Subaru car crop
