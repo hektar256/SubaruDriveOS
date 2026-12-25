@@ -34,6 +34,8 @@ jobs:
           test -d "$PROJECT_DIR/android"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project: $PROJECT_DIR"
+          find "$PROJECT_DIR/android/app/src/main/res" -type f -name strings.xml -exec sed -i 's#Subaru Impreza Head Unit#SubaruDriveOS X#g' {} +
+          if grep -R "Subaru Impreza Head Unit" "$PROJECT_DIR/android/app/src/main/res"; then echo "Old app label remains"; exit 1; fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
