@@ -300,13 +300,13 @@ jobs:
           # The 1600x675 logical stage maps these dial centers to x=232/1368,
           # y=290; each dial is a fixed 456px square and scales with the stage.
           g = gauge.read_text()
-          old_geometry = "\\n".join([
+          old_geometry = "\n".join([
               "left: isTach ? '15%' : '85%',",
               "        top: '42%',",
               "        width: '380px',",
               "        height: '380px',",
           ])
-          new_geometry = "\\n".join([
+          new_geometry = "\n".join([
               "left: isTach ? '4px' : '1144px',",
               "        top: '62px',",
               "        width: '456px',",
