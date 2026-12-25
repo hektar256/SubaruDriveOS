@@ -335,7 +335,9 @@ jobs:
             exit 1
           fi
           grep -R -F './assets/aistudio/preview_new_4f594aea.png' dist/assets --include='*.js'
-          test -s "$SOURCE_IMAGE"
+          ORIGINAL_IMAGE="$(find . -path '*/assets/aistudio/preview_new_4f594aea.png' -type f -print -quit)"
+          test -n "$ORIGINAL_IMAGE"
+          test -s "$ORIGINAL_IMAGE"
 
       - name: Set up JDK
         uses: actions/setup-java@v4
