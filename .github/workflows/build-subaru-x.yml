@@ -50,8 +50,12 @@ jobs:
           sed -i 's#Subaru Impreza Head Unit#SubaruDriveOS X#g' "$PROJECT_DIR"/android/app/src/main/res/values*/strings.xml 2>/dev/null || true
           echo "Launcher/icon candidates in uploaded project:"
           find "$PROJECT_DIR/android/app/src/main" -type f | grep -Ei '(icon|launcher|logo|mipmap)' | head -60 || true
+          if test -f SubaruDriveOS-integrated-source.zip; then
+            echo "Files in integrated source archive:"
+            unzip -l SubaruDriveOS-integrated-source.zip | grep -Ei 'icon|launcher|mipmap|AndroidManifest|package.json|\\.png|\\.webp' | head -80 || true
+          fi
           echo "Manifest application entry:"
-          grep -o '<application[^>]*>' "$MANIFEST" | head -1
+          sed -n '1,80p' "$MANIFEST"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
