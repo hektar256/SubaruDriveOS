@@ -1,0 +1,101 @@
+name: Build SubaruDriveOS X APK (preserve uploaded UI)
+
+on:
+  push:
+    paths:
+      - 'SubaruDriveOS-X-build-ready.zip'
+      - '.github/workflows/build-subaru-x.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: subaru-x-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract uploaded UI project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p extracted
+          unzip -q SubaruDriveOS-X-build-ready.zip -d extracted
+          PACKAGE_FILE="$(find extracted -name package.json -type f -print -quit)"
+          test -n "$PACKAGE_FILE"
+          PROJECT_DIR="$(dirname "$PACKAGE_FILE")"
+          test -d "$PROJECT_DIR/android"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project: $PROJECT_DIR"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ${{ env.PROJECT_DIR }}/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: Build web dashboard for Android WebView 74
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e "const p=require('./package.json'); if(!p.scripts?.build) process.exit(2)"
+          npm run build -- --base=./
+          test -d dist
+          mkdir -p android/app/src/main/assets/www
+          rm -rf android/app/src/main/assets/www/*
+          cp -a dist/. android/app/src/main/assets/www/
+          test -s android/app/src/main/assets/www/index.html
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle --no-daemon --stacktrace -p android clean assembleDebug
+
+      - name: Verify APK and Android compatibility metadata
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee apk-metadata.txt
+          grep -q "package: name='com.subaruimpreza.headunit'" apk-metadata.txt
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp "$APK" "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk" | tee "$GITHUB_WORKSPACE/output/SHA256SUMS.txt"
+
+      - name: Upload finished APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SubaruDriveOS-X-debug-APK
+          path: output/*
+          if-no-files-found: error
