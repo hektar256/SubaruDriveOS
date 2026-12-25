@@ -206,6 +206,45 @@ jobs:
           c = c.replace("style={{ left: '85.8%', top: '44%' }}", "style={{ left: '85.8%', top: '44%' }}", 1)
           cards.write_text(c)
 
+          # WebView 74 can collapse percentage-sized SVG gauge containers after
+          # the scaled dashboard stage is transformed. Give both dials fixed,
+          # square logical-canvas dimensions and an explicit stacking layer.
+          gauge = root / "src/components/ClusterGauge.tsx"
+          g = gauge.read_text()
+          g = g.replace(
+              "width: '23.5%',\n        height: '55.7037%',",
+              "width: '380px',\n        height: '380px',",
+              1
+          )
+          g = g.replace(
+              "        position: 'absolute',\n        transform: 'translate(-50%, -50%)',",
+              "        position: 'absolute',\n        zIndex: 35,\n        display: 'block',\n        visibility: 'visible',\n        transform: 'translate(-50%, -50%)',",
+              1
+          )
+          g = g.replace(
+              "        opacity,",
+              "        opacity: Math.max(0.98, opacity),",
+              1
+          )
+          gauge.write_text(g)
+
+          # The odometer is positioned in the lower edge of the hero photograph.
+          # Raise the existing three-pod strip above the car layer so ODO cannot
+          # disappear behind the hero image; preserve its current geometry.
+          cards = root / "src/components/SubCardsBar.tsx"
+          c = cards.read_text()
+          c = c.replace(
+              'className="pointer-events-none absolute inset-x-0 z-10 transition-opacity duration-200"',
+              'className="pointer-events-none absolute inset-x-0 z-34 transition-opacity duration-200"',
+              1
+          )
+          c = c.replace(
+              "style={{ top: '50%',\n        height: '20%',",
+              "style={{ top: '50%',\n        height: '20%',",
+              1
+          )
+          cards.write_text(c)
+
           # Ghost circles were caused by decorative wheel overlays drifting away
           # from the photo rims. Keep the original car image clean and undistorted.
           hero = root / "src/components/HeroStage.tsx"
