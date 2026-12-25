@@ -230,9 +230,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          SOURCE_IMAGE="$(find . -path '*/assets/aistudio/preview_new_4f594aea.png' -type f -print -quit)"
+          test -n "$SOURCE_IMAGE"
           mkdir -p public/assets/aistudio
-          command -v convert >/dev/null
-          convert public/assets/aistudio/preview_new_4f594aea.png -crop 708x330+482+300 +repage public/assets/aistudio/subaru-impreza-crop.png
+          python3 -m pip install --user --quiet Pillow
+          python3 - "$SOURCE_IMAGE" public/assets/aistudio/subaru-impreza-crop.png <<'PY'
+          from PIL import Image
+          import sys
+          source, destination = sys.argv[1], sys.argv[2]
+          image = Image.open(source).convert("RGB")
+          width, height = image.size
+          crop = image.crop((
+              round(width * 0.288),
+              round(height * 0.319),
+              round(width * 0.712),
+              round(height * 0.670),
+          ))
+          crop.save(destination, format="PNG", optimize=True)
+          print(f"Created undistorted Subaru crop: {crop.size}")
+          PY
           test -s public/assets/aistudio/subaru-impreza-crop.png
 
       - name: Package extracted source for implementation review
