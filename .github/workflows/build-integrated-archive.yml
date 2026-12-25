@@ -165,32 +165,20 @@ jobs:
               raise SystemExit("Could not locate gauge sizing rule.")
           gauge.write_text(g.replace(old_gauge, new_gauge, 1))
 
-          # Preserve the original car's proportions using a crop of the source
-          # artwork. The upper dashboard window is wide and shallow, so the
-          # crop is contained rather than stretched to fill it.
+          # Restore the original stretched Subaru artwork treatment requested
+          # by the user. Keep the original source image and its original geometry.
           hero = root / "src/components/HeroStage.tsx"
           h = hero.read_text()
           h = h.replace(
-              'src="/assets/aistudio/preview_new_4f594aea.png"',
               'src="/assets/aistudio/subaru-impreza-crop.png"',
+              'src="/assets/aistudio/preview_new_4f594aea.png"',
               1
           )
-          import re
-          h, image_count = re.subn(
-              r"width: '227.2727%',\s*height: '276.2431%',\s*left: '-63.6364%',\s*top: '-86.1878%',",
-              "\n".join([
-                  "width: '100%',",
-                  "              height: '100%',",
-                  "              left: '0%',",
-                  "              top: '0%',",
-                  "              objectFit: 'contain',",
-                  "              objectPosition: 'center',",
-              ]),
-              h,
-              count=1
+          h = h.replace(
+              "width: '100%',\n              height: '100%',\n              left: '0%',\n              top: '0%',\n              objectFit: 'contain',\n              objectPosition: 'center',",
+              "width: '227.2727%',\n              height: '276.2431%',\n              left: '-63.6364%',\n              top: '-86.1878%',",
+              1
           )
-          if image_count != 1:
-              raise SystemExit("Could not locate original Subaru image crop sizing.")
           h = h.replace(
               "              filter: `drop-shadow(0 0 12px ${defaultBlue.glowSoft})`,",
               "              filter: 'none',",
@@ -337,17 +325,17 @@ jobs:
           test "${#bundles[@]}" -gt 0
           found=false
           for bundle in "${bundles[@]}"; do
-            if grep -qF '/assets/aistudio/subaru-impreza-crop.png' "$bundle"; then
-              sed -i 's#/assets/aistudio/subaru-impreza-crop.png#./assets/aistudio/subaru-impreza-crop.png#g' "$bundle"
+            if grep -qF '/assets/aistudio/preview_new_4f594aea.png' "$bundle"; then
+              sed -i 's#/assets/aistudio/preview_new_4f594aea.png#./assets/aistudio/preview_new_4f594aea.png#g' "$bundle"
               found=true
             fi
           done
           if [ "$found" != "true" ]; then
-            echo "Expected Subaru image URL was not found in the production JavaScript bundle."
+            echo "Expected original Subaru image URL was not found in the production JavaScript bundle."
             exit 1
           fi
-          grep -R -F './assets/aistudio/subaru-impreza-crop.png' dist/assets --include='*.js'
-          test -s public/assets/aistudio/subaru-impreza-crop.png
+          grep -R -F './assets/aistudio/preview_new_4f594aea.png' dist/assets --include='*.js'
+          test -s "$SOURCE_IMAGE"
 
       - name: Set up JDK
         uses: actions/setup-java@v4
