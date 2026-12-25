@@ -5,6 +5,7 @@ on:
     paths:
       - 'SubaruDriveOS-X-build-ready.zip'
       - 'SubaruDriveOS-X-build-ready-icon.zip'
+      - 'SubaruDriveOS-X-car-image-path-fixed.zip'
       - '.github/workflows/build-subaru-x.yml'
   workflow_dispatch:
 
@@ -28,7 +29,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p extracted
-          if test -f SubaruDriveOS-X-build-ready-icon.zip; then
+          if test -f SubaruDriveOS-X-car-image-path-fixed.zip; then
+            echo 'Using the latest corrected car-image-path project ZIP.'
+            unzip -q SubaruDriveOS-X-car-image-path-fixed.zip -d extracted
+          elif test -f SubaruDriveOS-X-build-ready-icon.zip; then
             echo 'Using uploaded project with the exact supplied launcher icon.'
             unzip -q SubaruDriveOS-X-build-ready-icon.zip -d extracted
           else
