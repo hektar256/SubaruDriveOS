@@ -175,19 +175,15 @@ jobs:
               'src="/assets/aistudio/subaru-impreza-crop.png"',
               1
           )
-          old_image_size = """              width: '227.2727%',
-              height: '276.2431%',
-              left: '-63.6364%',
-              top: '-86.1878%',"""
-          new_image_size = """              width: '100%',
-              height: '100%',
-              left: '0%',
-              top: '0%',
-              objectFit: 'contain',
-              objectPosition: 'center',"""
-          if old_image_size not in h:
+          import re
+          h, image_count = re.subn(
+              r"width: '227.2727%',\\s*height: '276.2431%',\\s*left: '-63.6364%',\\s*top: '-86.1878%',",
+              "width: '100%',\\n              height: '100%',\\n              left: '0%',\\n              top: '0%',\\n              objectFit: 'contain',\\n              objectPosition: 'center',",
+              h,
+              count=1
+          )
+          if image_count != 1:
               raise SystemExit("Could not locate original Subaru image crop sizing.")
-          h = h.replace(old_image_size, new_image_size, 1)
           h = h.replace(
               "              filter: `drop-shadow(0 0 12px ${defaultBlue.glowSoft})`,",
               "              filter: 'none',",
