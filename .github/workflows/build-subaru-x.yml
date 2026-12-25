@@ -55,7 +55,14 @@ jobs:
             unzip -l SubaruDriveOS-integrated-source.zip | grep -Ei 'icon|launcher|mipmap|AndroidManifest|package.json|\\.png|\\.webp' | head -80 || true
           fi
           echo "Manifest application entry:"
-          sed -n '1,80p' "$MANIFEST"
+          sed -n '1,100p' "$MANIFEST"
+          echo "Other archived launcher icon resources:"
+          for z in *.zip; do
+            echo "-- $z"
+            unzip -Z1 "$z" | grep -Ei '(^|/)(mipmap[^/]*/|[^/]*(ic_launcher|app_icon|launcher_icon)[^/]*\\.(png|webp|xml)$)' | head -30 || true
+          done
+          echo "MainActivity WebView implementation:"
+          find "$PROJECT_DIR/android/app/src/main/java" -name MainActivity.kt -exec sed -n '1,260p' {} ;
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -134,7 +141,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee apk-metadata.txt
           grep -q "package: name='com.subaruimpreza.headunit'" apk-metadata.txt
-          grep -q "application-label:SubaruDriveOS X" apk-metadata.txt
+          grep -q "application-label:'SubaruDriveOS X'" apk-metadata.txt
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk"
           sha256sum "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk" | tee "$GITHUB_WORKSPACE/output/SHA256SUMS.txt"
