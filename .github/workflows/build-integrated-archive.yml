@@ -198,6 +198,50 @@ jobs:
           )
           hero.write_text(h)
 
+          # Restore compact, square gauges inside the two side zones. The previous
+          # 28.5% x 67.5% sizing made the dial oversized and let its readout collide.
+          gauge = root / "src/components/ClusterGauge.tsx"
+          g = gauge.read_text()
+          g = g.replace("left: isTach ? '14.5%' : '85.5%',", "left: isTach ? '15%' : '85%',")
+          g = g.replace("top: '43%',\n        width: '28.5%',\n        height: '67.5556%',", "top: '42%',\n        width: '23.5%',\n        height: '55.7037%',")
+          g = g.replace('text-[96px]', 'text-[72px]').replace('text-[26px]', 'text-[21px]').replace('text-[18px]', 'text-[15px]')
+          gauge.write_text(g)
+
+          # Align the telemetry strip to the extracted 56–70% band. Child
+          # coordinates are kept proportional so labels/readouts remain grouped.
+          cards = root / "src/components/SubCardsBar.tsx"
+          c = cards.read_text()
+          c = c.replace("top: '66.4%',\n        height: '16.8%',", "top: '50%',\n        height: '20%',", 1)
+          c = c.replace("style={{ left: '14.5%', top: '46%' }}", "style={{ left: '14.5%', top: '40%' }}", 1)
+          c = c.replace("style={{ left: '14.5%', top: '76%' }}", "style={{ left: '14.5%', top: '76%' }}", 1)
+          c = c.replace("style={{ top: '53%' }}", "style={{ top: '53%' }}", 1)
+          c = c.replace("style={{ left: '85.8%', top: '44%' }}", "style={{ left: '85.8%', top: '44%' }}", 1)
+          cards.write_text(c)
+
+          # Ghost circles were caused by decorative wheel overlays drifting away
+          # from the photo rims. Keep the original car image clean and undistorted.
+          hero = root / "src/components/HeroStage.tsx"
+          h = hero.read_text()
+          h = re.sub(r'\s*<SpinningWheelOverlay\s+leftPct=\{61\.95\}[\s\S]*?idPrefix="wheel-rear"\s*/>', '', h, count=1)
+          hero.write_text(h)
+
+          # Android WebView can paint default button surfaces as opaque white
+          # tiles. All dashboard controls are intended to be transparent.
+          css = root / "src/index.css"
+          s = css.read_text()
+          s += """
+          button {
+            -webkit-appearance: none !important;
+            appearance: none !important;
+            background: transparent !important;
+            background-color: transparent !important;
+            border: 0 !important;
+            box-shadow: none !important;
+          }
+          button:focus { outline: none; }
+          """
+          css.write_text(s)
+
           # Old WebView SVG filter bounds can appear as opaque white rectangles.
           # Keep gradients and line art, but disable SVG filter effects. Exclude
           # the bottom dock, which is already rendering correctly.
