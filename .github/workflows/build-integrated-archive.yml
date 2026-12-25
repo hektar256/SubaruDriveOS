@@ -142,6 +142,16 @@ jobs:
           if old_close not in a:
               raise SystemExit("Could not locate dashboard stage closing; refusing unsafe layout edit.")
           a = a.replace(old_close, new_close, 1)
+          # Fit the complete dashboard into the upper 75% of the head-unit display.
+          # The OEM media/system dock occupies the lower strip and must remain uncovered.
+          if "const LOGICAL_HEIGHT = 900;" not in a:
+              raise SystemExit("Expected 16:9 logical canvas height was not found.")
+          a = a.replace("const LOGICAL_HEIGHT = 900;", "const LOGICAL_HEIGHT = 675;", 1)
+          old_main = 'className="fixed inset-0 flex items-center justify-center bg-black overflow-hidden"'
+          new_main = 'className="fixed inset-0 flex items-start justify-center bg-black overflow-hidden"'
+          if old_main not in a:
+              raise SystemExit("Could not locate centered dashboard root; refusing unsafe alignment edit.")
+          a = a.replace(old_main, new_main, 1)
           app.write_text(a)
           PY
 
