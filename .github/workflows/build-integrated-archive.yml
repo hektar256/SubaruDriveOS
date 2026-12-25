@@ -277,8 +277,8 @@ jobs:
           test "${#bundles[@]}" -gt 0
           found=false
           for bundle in "${bundles[@]}"; do
-            if grep -qF '/assets/aistudio/preview_new_4f594aea.png' "$bundle"; then
-              sed -i 's#/assets/aistudio/preview_new_4f594aea.png#./assets/aistudio/preview_new_4f594aea.png#g' "$bundle"
+            if grep -qF '/assets/aistudio/subaru-impreza-crop.png' "$bundle"; then
+              sed -i 's#/assets/aistudio/subaru-impreza-crop.png#./assets/aistudio/subaru-impreza-crop.png#g' "$bundle"
               found=true
             fi
           done
@@ -286,8 +286,8 @@ jobs:
             echo "Expected Subaru image URL was not found in the production JavaScript bundle."
             exit 1
           fi
-          grep -R -F './assets/aistudio/preview_new_4f594aea.png' dist/assets --include='*.js'
-          test -s public/assets/aistudio/preview_new_4f594aea.png || test -s assets/aistudio/preview_new_4f594aea.png || true
+          grep -R -F './assets/aistudio/subaru-impreza-crop.png' dist/assets --include='*.js'
+          test -s public/assets/aistudio/subaru-impreza-crop.png
 
       - name: Set up JDK
         uses: actions/setup-java@v4
