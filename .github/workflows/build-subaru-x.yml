@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p extracted
-          COMPLETE_ZIP="$(find . -maxdepth 1 -type f -name 'SubaruDriveOS-complete([0-9]*).zip' -printf '%f\\n' | sort -V | tail -n 1)"
+          COMPLETE_ZIP="$(find . -maxdepth 1 -type f -name 'SubaruDriveOS-complete([0-9]*).zip' -printf '%f\n' | sort -V | tail -n 1)"
           if test -z "$COMPLETE_ZIP"; then
             echo "Required numbered source ZIP is missing. Upload SubaruDriveOS-complete(4).zip to the repository root before building."
             exit 1
