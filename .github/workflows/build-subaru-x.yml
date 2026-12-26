@@ -5,7 +5,7 @@ on:
     paths:
       - 'SubaruDriveOS-X-build-ready.zip'
       - 'SubaruDriveOS-X-build-ready-icon.zip'
-      - 'SubaruDriveOS-complete.zip'
+      - 'SubaruDriveOS-complete*.zip'
       - 'SubaruDriveOS-X-car-image-path-fixed.zip'
       - '.github/workflows/build-subaru-x.yml'
   workflow_dispatch:
@@ -30,9 +30,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p extracted
-          if test -f SubaruDriveOS-complete.zip; then
-            echo 'Using the newly uploaded, head-unit-fitted complete project ZIP.'
-            unzip -q SubaruDriveOS-complete.zip -d extracted
+          COMPLETE_ZIP="$(find . -maxdepth 1 -type f -name 'SubaruDriveOS-complete*.zip' -printf '%f\\n' | sort -V | tail -n 1)"
+          if test -n "$COMPLETE_ZIP"; then
+            echo "Using the newest uploaded, head-unit-fitted project ZIP: $COMPLETE_ZIP"
+            unzip -q "$COMPLETE_ZIP" -d extracted
           elif test -f SubaruDriveOS-X-car-image-path-fixed.zip; then
             echo 'Using the latest corrected car-image-path project ZIP.'
             unzip -q SubaruDriveOS-X-car-image-path-fixed.zip -d extracted
@@ -87,7 +88,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install web dependencies
         working-directory: ${{ env.PROJECT_DIR }}
@@ -100,6 +101,37 @@ jobs:
           set -euo pipefail
           node -e "const p=require('./package.json'); if(!p.scripts?.build) process.exit(2)"
           npm run build -- --base=./ --target=chrome74
+          # Android 10's bundled WebView 74 does not understand CSS cascade layers.
+          # Unwrap Tailwind v4's @layer blocks without changing the UI rules themselves.
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const postcss = require('postcss');
+          const root = path.resolve('dist');
+          let changed = 0;
+          function walk(dir) {
+            for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) walk(full);
+              else if (entry.name.endsWith('.css')) {
+                const css = fs.readFileSync(full, 'utf8');
+                const ast = postcss.parse(css, {from: full});
+                ast.walkAtRules('layer', rule => {
+                  if (rule.nodes && rule.nodes.length) rule.replaceWith(...rule.nodes.slice());
+                  else rule.remove();
+                });
+                const output = ast.toString();
+                if (output !== css) { fs.writeFileSync(full, output); changed++; }
+              }
+            }
+          }
+          walk(root);
+          console.log('Removed unsupported CSS cascade-layer wrappers from ' + changed + ' CSS files');
+          NODE
+          if grep -R -q '@layer' dist --include='*.css'; then
+            echo 'Unsupported CSS cascade layers remain in Android WebView bundle'
+            exit 1
+          fi
           test -d dist
           sed -i 's#Subaru Impreza Head Unit#SubaruDriveOS X#g' dist/index.html
           python3 - <<'PY'
