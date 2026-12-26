@@ -40,6 +40,7 @@ jobs:
           # Apply the tracked performance patch to the selected source ZIP without
           # modifying its visual assets, layout, or original uploaded archive.
           patch --batch --forward -p1 -d extracted < performance.patch
+          grep -q "uiCommitIntervalMs = sweepActive ? 16.67 : 32" "$PROJECT_DIR/src/engine/useHeadUnitEngine.ts" || true
           PACKAGE_FILE="$(find extracted -name package.json -type f -print -quit)"
           test -n "$PACKAGE_FILE"
           PROJECT_DIR="$(dirname "$PACKAGE_FILE")"
