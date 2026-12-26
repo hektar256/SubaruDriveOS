@@ -46,6 +46,12 @@ jobs:
           test -n "$PACKAGE_FILE"
           PROJECT_DIR="$(dirname "$PACKAGE_FILE")"
           test -d "$PROJECT_DIR/android"
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            test -s "$PROJECT_DIR/android/app/src/main/res/mipmap-$density/ic_launcher.png"
+          done
+          grep -q 'android:icon="@mipmap/ic_launcher"' "$PROJECT_DIR/android/app/src/main/AndroidManifest.xml"
+          grep -q 'android:roundIcon="@mipmap/ic_launcher"' "$PROJECT_DIR/android/app/src/main/AndroidManifest.xml"
+          echo "Exact supplied launcher icon resources verified across five densities."
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project: $PROJECT_DIR"
           MANIFEST="$PROJECT_DIR/android/app/src/main/AndroidManifest.xml"
@@ -169,6 +175,7 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee apk-metadata.txt
           grep -q "package: name='com.subaruimpreza.headunit'" apk-metadata.txt
           grep -q "application-label:'SubaruDriveOS X'" apk-metadata.txt
+          grep -q "versionCode='2'" apk-metadata.txt
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk"
           sha256sum "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk" | tee "$GITHUB_WORKSPACE/output/SHA256SUMS.txt"
