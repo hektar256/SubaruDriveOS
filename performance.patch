@@ -1,6 +1,6 @@
 --- a/subaru_new_ui/src/engine/useHeadUnitEngine.ts
 +++ b/subaru_new_ui/src/engine/useHeadUnitEngine.ts
-@@ -519,6 +519,9 @@
+@@ -519,6 +519,8 @@
      bootPhaseRef.current = 'sweep';
      setBootPhase('sweep');
      setTempBarAnimKey((k) => k + 1);
@@ -28,7 +28,7 @@
        if (now - lastFrameRef.current < 16.67) {
          rafId = window.requestAnimationFrame(tick);
          return;
-@@ -1225,8 +1227,12 @@
+@@ -1225,8 +1227,8 @@
          persistDistances();
        }
  
@@ -71,7 +71,7 @@
    const accent = isRed ? '#fb7185' : '#2dd4bf';
 --- a/subaru_new_ui/android/app/build.gradle.kts
 +++ b/subaru_new_ui/android/app/build.gradle.kts
-@@ -11,8 +11,8 @@
+@@ -11,9 +11,9 @@
          applicationId = "com.subaruimpreza.headunit"
          minSdk = 26
          targetSdk = 34
