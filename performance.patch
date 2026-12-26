@@ -1,0 +1,85 @@
+--- a/subaru_new_ui/src/engine/useHeadUnitEngine.ts
++++ b/subaru_new_ui/src/engine/useHeadUnitEngine.ts
+@@ -519,6 +519,9 @@
+     bootPhaseRef.current = 'sweep';
+     setBootPhase('sweep');
+     setTempBarAnimKey((k) => k + 1);
++    // Start the sweep on the next available display frame instead of waiting for
++    // the normal low-power UI commit interval.
++    lastUiCommitRef.current = 0;
+     sweepStartRef.current = performance.now();
+   }, []);
+ 
+@@ -1068,7 +1071,7 @@
+     return unregister;
+   }, [handleBack, ingestGpsFix]);
+ 
+-  // Master rAF smoothing & telemetry loop (~30Hz dirty-checked React commits for A133/PowerVR)
++  // Master rAF smoothing loop with adaptive React commit cadence for A133/PowerVR
+   useEffect(() => {
+     let rafId = 0;
+ 
+@@ -1092,8 +1095,7 @@
+         return;
+       }
+ 
+-      // Commit at the display refresh cadence (up to 60 fps) for smoother gauges and motion.
+-      // The WebView and head-unit GPU still determine the actual frame rate.
++      // Simulate at the display refresh cadence. UI commits are separately gated below.
+       if (now - lastFrameRef.current < 16.67) {
+         rafId = window.requestAnimationFrame(tick);
+         return;
+@@ -1225,8 +1227,12 @@
+         persistDistances();
+       }
+ 
+-      // 9. Gate React state commits to ~30fps (>= 32ms) and skip unchanged stationary frames
+-      if (now - lastUiCommitRef.current >= 32) {
++      // 9. Keep normal driving updates power-conscious, but run calibration sweeps
++      // at the display cadence. requestAnimationFrame follows the actual panel/WebView
++      // refresh rate; the Android head unit is expected to present up to 60 Hz.
++      const sweepActive = bootPhaseRef.current === 'sweep' && sweepStartRef.current !== null;
++      const uiCommitIntervalMs = sweepActive ? 16.67 : 32;
++      if (now - lastUiCommitRef.current >= uiCommitIntervalMs) {
+         lastUiCommitRef.current = now;
+ 
+         if (
+--- a/subaru_new_ui/src/components/themes/HorizonTheme.tsx
++++ b/subaru_new_ui/src/components/themes/HorizonTheme.tsx
+@@ -1,4 +1,4 @@
+-import { memo, useEffect, useState, type CSSProperties } from 'react';
++import { memo, useEffect, useRef, useState, type CSSProperties } from 'react';
+ import {
+   Minus,
+   Play,
+@@ -65,13 +65,18 @@
+ }: DashboardThemeProps) {
+   const [vol, setVol] = useState(58);
+   const [history, setHistory] = useState<number[]>(() => Array(30).fill(0));
++  const liveSpeedRef = useRef(telemetry.speedKmh);
++  liveSpeedRef.current = telemetry.speedKmh;
+ 
++  // Keep one sampler alive. Recreating this interval on every telemetry update
++  // caused repeated timer teardown/setup while the vehicle was moving.
+   useEffect(() => {
+     const id = window.setInterval(() => {
+-      setHistory((prev) => [...prev.slice(1), Math.max(0, Math.round(telemetry.speedKmh))]);
++      const sampledSpeed = Math.max(0, Math.round(liveSpeedRef.current));
++      setHistory((prev) => [...prev.slice(1), sampledSpeed]);
+     }, 1000);
+     return () => window.clearInterval(id);
+-  }, [telemetry.speedKmh]);
++  }, []);
+--- a/subaru_new_ui/android/app/build.gradle.kts
++++ b/subaru_new_ui/android/app/build.gradle.kts
+@@ -11,8 +11,8 @@
+         applicationId = "com.subaruimpreza.headunit"
+         minSdk = 26
+         targetSdk = 34
+-        versionCode = 5
+-        versionName = "1.4.0"
++        versionCode = 6
++        versionName = "1.5.0"
+     }
+ 
+     buildTypes {
