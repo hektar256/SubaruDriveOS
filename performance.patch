@@ -56,9 +56,10 @@
  }: DashboardThemeProps) {
    const [vol, setVol] = useState(58);
    const [history, setHistory] = useState<number[]>(() => Array(30).fill(0));
+-
 +  const liveSpeedRef = useRef(telemetry.speedKmh);
 +  liveSpeedRef.current = telemetry.speedKmh;
- 
++
 +  // Keep one sampler alive. Recreating this interval on every telemetry update
 +  // caused repeated timer teardown/setup while the vehicle was moving.
    useEffect(() => {
@@ -70,6 +71,9 @@
      return () => window.clearInterval(id);
 -  }, [telemetry.speedKmh]);
 +  }, []);
+ 
+   const isRed = palette.blend > 0.55;
+   const accent = isRed ? '#fb7185' : '#2dd4bf';
 --- a/subaru_new_ui/android/app/build.gradle.kts
 +++ b/subaru_new_ui/android/app/build.gradle.kts
 @@ -11,8 +11,8 @@
