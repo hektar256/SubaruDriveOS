@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p extracted
-          COMPLETE_ZIP="$(find . -maxdepth 1 -type f -name 'SubaruDriveOS-complete*.zip' -printf '%f\\n' | sort -V | tail -n 1)"
+          COMPLETE_ZIP="$(find . -maxdepth 1 -type f -name 'SubaruDriveOS-complete*.zip' -printf '%f\n' | sort -V | tail -n 1)"
           if test -n "$COMPLETE_ZIP"; then
             echo "Using the newest uploaded, head-unit-fitted project ZIP: $COMPLETE_ZIP"
             unzip -q "$COMPLETE_ZIP" -d extracted
