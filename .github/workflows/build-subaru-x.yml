@@ -204,7 +204,7 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee apk-metadata.txt
           grep -q "package: name='com.subaruimpreza.headunit'" apk-metadata.txt
           grep -q "application-label:'SubaruDriveOS X'" apk-metadata.txt
-          grep -q "versionCode='6'" apk-metadata.txt
+          grep -q "versionCode='7'" apk-metadata.txt
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk"
           sha256sum "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk" | tee "$GITHUB_WORKSPACE/output/SHA256SUMS.txt"
