@@ -4,8 +4,7 @@
      bootPhaseRef.current = 'sweep';
      setBootPhase('sweep');
      setTempBarAnimKey((k) => k + 1);
-+    // Start the sweep on the next available display frame instead of waiting for
-+    // the normal low-power UI commit interval.
++    // Start the sweep on the next available display frame.
 +    lastUiCommitRef.current = 0;
      sweepStartRef.current = performance.now();
    }, []);
@@ -15,7 +14,7 @@
    }, [handleBack, ingestGpsFix]);
  
 -  // Master rAF smoothing & telemetry loop (~30Hz dirty-checked React commits for A133/PowerVR)
-+  // Master rAF smoothing loop with adaptive React commit cadence for A133/PowerVR
++  // Master rAF smoothing & telemetry loop (60Hz UI commits for A133/PowerVR)
    useEffect(() => {
      let rafId = 0;
  
@@ -35,12 +34,8 @@
  
 -      // 9. Gate React state commits to ~30fps (>= 32ms) and skip unchanged stationary frames
 -      if (now - lastUiCommitRef.current >= 32) {
-+      // 9. Keep normal driving updates power-conscious, but run calibration sweeps
-+      // at the display cadence. requestAnimationFrame follows the actual panel/WebView
-+      // refresh rate; the Android head unit is expected to present up to 60 Hz.
-+      const sweepActive = bootPhaseRef.current === 'sweep' && sweepStartRef.current !== null;
-+      const uiCommitIntervalMs = sweepActive ? 16.67 : 32;
-+      if (now - lastUiCommitRef.current >= uiCommitIntervalMs) {
++      // 9. Commit UI state at the 60 Hz display cadence during all driving states.
++      if (now - lastUiCommitRef.current >= 16.67) {
          lastUiCommitRef.current = now;
  
          if (
