@@ -10,6 +10,7 @@ on:
       - '.github/workflows/build-subaru-x.yml'
   workflow_dispatch:
 
+# Manual rebuild trigger after validating patch and runner timings.
 permissions:
   contents: read
 
