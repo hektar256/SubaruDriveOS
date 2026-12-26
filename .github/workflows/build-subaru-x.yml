@@ -37,7 +37,7 @@ jobs:
           fi
           echo "Using the newest numbered complete UI project ZIP: $COMPLETE_ZIP"
           unzip -q "$COMPLETE_ZIP" -d extracted
-          # Apply the tracked performance patch to the selected source ZIP without
+          # Apply the validated tracked performance patch to the selected source ZIP without
           # modifying its visual assets, layout, or original uploaded archive.
           patch --batch --forward -p1 -d extracted < performance.patch
           PACKAGE_FILE="$(find extracted -name package.json -type f -print -quit)"
