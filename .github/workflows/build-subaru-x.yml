@@ -223,11 +223,11 @@ jobs:
               raise SystemExit("Android app Gradle build file not found")
           source = build_file.read_text()
           if build_file.suffix == ".kts":
-              updated, count = re.subn(r"(?m)(\\bversionCode\\s*=\\s*)\\d+", r"\\g<1>8", source, count=1)
-              updated, name_count = re.subn(r'(?m)(\\bversionName\\s*=\\s*)["'][^"']*["']', r'\\g<1>"1.0.8"', updated, count=1)
+              updated, count = re.subn(r"(?m)(\bversionCode\s*=\s*)\d+", r"\g<1>8", source, count=1)
+              updated, name_count = re.subn(r"""(?m)(\bversionName\s*=\s*)["'][^"']*["']""", r'\g<1>"1.0.8"', updated, count=1)
           else:
-              updated, count = re.subn(r"(?m)(\\bversionCode\\s+)\\d+", r"\\g<1>8", source, count=1)
-              updated, name_count = re.subn(r'(?m)(\\bversionName\\s+)["'][^"']*["']', r'\\g<1>"1.0.8"', updated, count=1)
+              updated, count = re.subn(r"(?m)(\bversionCode\s+)\d+", r"\g<1>8", source, count=1)
+              updated, name_count = re.subn(r"""(?m)(\bversionName\s+)["'][^"']*["']""", r'\g<1>"1.0.8"', updated, count=1)
           if count != 1:
               raise SystemExit("Could not safely locate versionCode in " + str(build_file))
           build_file.write_text(updated)
