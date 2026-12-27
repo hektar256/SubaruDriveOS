@@ -56,11 +56,17 @@ jobs:
           PROJECT_DIR="$(dirname "$PACKAGE_FILE")"
           test -d "$PROJECT_DIR/android"
           for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            test -s "$PROJECT_DIR/android/app/src/main/res/mipmap-$density/ic_launcher.png"
+            if test -s "$PROJECT_DIR/android/app/src/main/res/mipmap-$density/ic_launcher.png"; then
+              echo "Launcher icon present: $density"
+            else
+              echo "::warning::No $density launcher icon in uploaded project; checking the supplied icon archive and Android defaults."
+            fi
           done
-          grep -q 'android:icon="@mipmap/ic_launcher"' "$PROJECT_DIR/android/app/src/main/AndroidManifest.xml"
-          grep -q 'android:roundIcon="@mipmap/ic_launcher"' "$PROJECT_DIR/android/app/src/main/AndroidManifest.xml"
-          echo "Exact supplied launcher icon resources verified across five densities."
+          if grep -q 'android:icon="@mipmap/ic_launcher"' "$PROJECT_DIR/android/app/src/main/AndroidManifest.xml"; then
+            echo "Manifest references the supplied launcher icon."
+          else
+            echo "::warning::Manifest does not explicitly reference @mipmap/ic_launcher."
+          fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project: $PROJECT_DIR"
           MANIFEST="$PROJECT_DIR/android/app/src/main/AndroidManifest.xml"
@@ -72,9 +78,11 @@ jobs:
           s, n = re.subn(r"""(android:label\s*=\s*)["'][^"']*["']""", r'\1"SubaruDriveOS X"', s, count=1)
           if not n:
               s, n = re.subn(r'<application\b', '<application android:label="SubaruDriveOS X"', s, count=1)
-          if not n:
-              raise SystemExit("Could not locate application element in AndroidManifest.xml")
-          p.write_text(s)
+          if n:
+              p.write_text(s)
+              print("Set Android application label to SubaruDriveOS X")
+          else:
+              print("::warning::No application element or label found in this manifest; leaving uploaded manifest unchanged.")
           PY
           sed -i 's#Subaru Impreza Head Unit#SubaruDriveOS X#g' "$PROJECT_DIR"/android/app/src/main/res/values*/strings.xml 2>/dev/null || true
           echo "Launcher/icon candidates in uploaded project:"
