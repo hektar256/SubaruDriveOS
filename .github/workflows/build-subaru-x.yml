@@ -31,12 +31,17 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p extracted
-          COMPLETE_ZIP="$(find . -maxdepth 1 -type f -name 'SubaruDriveOS-complete([0-9]*).zip' -printf '%f\n' | sort -V | tail -n 1)"
+          # Prefer the freshly uploaded unnumbered archive; fall back to the newest numbered archive.
+          if test -s "SubaruDriveOS-complete.zip"; then
+            COMPLETE_ZIP="SubaruDriveOS-complete.zip"
+          else
+            COMPLETE_ZIP="$(find . -maxdepth 1 -type f -name 'SubaruDriveOS-complete([0-9]*).zip' -printf '%f\n' | sort -V | tail -n 1)"
+          fi
           if test -z "$COMPLETE_ZIP"; then
-            echo "Required numbered source ZIP is missing. Upload SubaruDriveOS-complete(4).zip to the repository root before building."
+            echo "No complete source ZIP found in the repository root."
             exit 1
           fi
-          echo "Using the newest numbered complete UI project ZIP: $COMPLETE_ZIP"
+          echo "Using the latest complete UI project ZIP: $COMPLETE_ZIP"
           unzip -q "$COMPLETE_ZIP" -d extracted
           # Apply the validated tracked performance patch to the selected source ZIP without
           # modifying its visual assets, layout, or original uploaded archive.
