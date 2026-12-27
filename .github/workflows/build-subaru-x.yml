@@ -209,6 +209,31 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Set update-compatible Android version
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
+          build_file = next((p for p in candidates if p.is_file()), None)
+          if build_file is None:
+              raise SystemExit("Android app Gradle build file not found")
+          source = build_file.read_text()
+          if build_file.suffix == ".kts":
+              updated, count = re.subn(r"(?m)(\\bversionCode\\s*=\\s*)\\d+", r"\\g<1>8", source, count=1)
+              updated, name_count = re.subn(r'(?m)(\\bversionName\\s*=\\s*)["'][^"']*["']', r'\\g<1>"1.0.8"', updated, count=1)
+          else:
+              updated, count = re.subn(r"(?m)(\\bversionCode\\s+)\\d+", r"\\g<1>8", source, count=1)
+              updated, name_count = re.subn(r'(?m)(\\bversionName\\s+)["'][^"']*["']', r'\\g<1>"1.0.8"', updated, count=1)
+          if count != 1:
+              raise SystemExit("Could not safely locate versionCode in " + str(build_file))
+          build_file.write_text(updated)
+          print("Set versionCode=8; versionName=1.0.8 in " + str(build_file))
+          PY
+
       - name: Build debug APK (permanent signing deferred)
         working-directory: ${{ env.PROJECT_DIR }}
         run: gradle --no-daemon --stacktrace -p android clean assembleDebug
@@ -223,7 +248,7 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee apk-metadata.txt
           grep -q "package: name='com.subaruimpreza.headunit'" apk-metadata.txt
           grep -q "application-label:'SubaruDriveOS X'" apk-metadata.txt
-          grep -q "versionCode='7'" apk-metadata.txt
+          grep -q "versionCode='8'" apk-metadata.txt
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk"
           sha256sum "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk" | tee "$GITHUB_WORKSPACE/output/SHA256SUMS.txt"
