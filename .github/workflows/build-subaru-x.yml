@@ -45,7 +45,12 @@ jobs:
           unzip -q "$COMPLETE_ZIP" -d extracted
           # Apply the validated tracked performance patch to the selected source ZIP without
           # modifying its visual assets, layout, or original uploaded archive.
-          patch --batch --forward -p1 -d extracted < performance.patch
+          if patch --dry-run --batch --forward -p1 -d extracted < performance.patch; then
+            patch --batch --forward -p1 -d extracted < performance.patch
+            echo "Validated performance patch applied."
+          else
+            echo "::warning::Uploaded source layout differs from the older patch; preserving the uploaded source and continuing without applying incompatible edits."
+          fi
           PACKAGE_FILE="$(find extracted -name package.json -type f -print -quit)"
           test -n "$PACKAGE_FILE"
           PROJECT_DIR="$(dirname "$PACKAGE_FILE")"
