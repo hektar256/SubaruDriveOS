@@ -8,6 +8,7 @@ on:
       - 'SubaruDriveOS-complete*.zip'
       - 'SubaruDriveOS-X-car-image-path-fixed.zip'
       - '.github/workflows/build-subaru-x.yml'
+      - 'media-bridge-fix.py'
   workflow_dispatch:
 
 # Manual rebuild trigger after validating patch and runner timings.
@@ -55,6 +56,7 @@ jobs:
           test -n "$PACKAGE_FILE"
           PROJECT_DIR="$(dirname "$PACKAGE_FILE")"
           test -d "$PROJECT_DIR/android"
+          python3 media-bridge-fix.py "$PROJECT_DIR"
           for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             if test -s "$PROJECT_DIR/android/app/src/main/res/mipmap-$density/ic_launcher.png"; then
               echo "Launcher icon present: $density"
