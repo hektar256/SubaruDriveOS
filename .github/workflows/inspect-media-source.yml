@@ -17,17 +17,12 @@ jobs:
           set -euo pipefail
           mkdir extracted
           unzip -q SubaruDriveOS-complete.zip -d extracted
-          echo "Archive root:"
-          find extracted -maxdepth 3 -type f | head -80
           mkdir -p source-review
-          find extracted -type f | grep -Ei '\\.(tsx|ts|jsx|js|kt|java|xml|json)$' > selected.txt || true
-          test -s selected.txt
-          while IFS= read -r f; do
-            mkdir -p "source-review/$(dirname "$f")"
-            cp "$f" "source-review/$f"
-          done < selected.txt
-          cp selected.txt source-review/
+          cp -a extracted/src source-review/
+          cp -a extracted/android/app/src source-review/android-app-src
+          cp extracted/package.json source-review/
           zip -qr media-source-review.zip source-review
+          ls -lh media-source-review.zip
       - uses: actions/upload-artifact@v4
         with:
           name: SubaruDriveOS-media-source-review
