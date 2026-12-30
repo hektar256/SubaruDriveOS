@@ -52,11 +52,11 @@ jobs:
           import pathlib, re, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
-          m = re.search(r'<application\\b[^>]*>', s, flags=re.S)
+          m = re.search(r'<application\b[^>]*>', s, flags=re.S)
           if not m:
               raise SystemExit("AndroidManifest.xml has no application element")
           tag = m.group(0)
-          tag = re.sub(r"""\\s+android:(?:icon|roundIcon)\\s*=\\s*["'][^"']*["']""", '', tag)
+          tag = re.sub(r"""\s+android:(?:icon|roundIcon)\s*=\s*["'][^"']*["']""", '', tag)
           tag = tag[:-1] + ' android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">'
           s = s[:m.start()] + tag + s[m.end():]
           p.write_text(s)
