@@ -47,6 +47,21 @@ jobs:
           fi
           echo "Using the latest complete UI project ZIP: $COMPLETE_ZIP"
           unzip -q "$COMPLETE_ZIP" -d extracted
+          # Normalize the application icon attributes (the source manifest may already define them).
+          python3 - extracted/android/app/src/main/AndroidManifest.xml <<'PY'
+          import pathlib, re, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          m = re.search(r'<application\\b[^>]*>', s, flags=re.S)
+          if not m:
+              raise SystemExit("AndroidManifest.xml has no application element")
+          tag = m.group(0)
+          tag = re.sub(r'\\s+android:(?:icon|roundIcon)\\s*=\\s*["\\'][^"\\']*["\\']', '', tag)
+          tag = tag[:-1] + ' android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">'
+          s = s[:m.start()] + tag + s[m.end():]
+          p.write_text(s)
+          print("Normalized Android launcher icon attributes.")
+          PY
           # Remove adaptive-icon XML that would override the supplied logo PNGs on Android 8+.
           # The density-specific PNGs are the authoritative launcher artwork.
           find extracted -path '*/mipmap-anydpi-v26/ic_launcher.xml' -delete
