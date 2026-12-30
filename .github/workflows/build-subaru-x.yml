@@ -72,36 +72,36 @@ jobs:
               exit 1
             }
           done
-          # Apply the tracked runtime patch using the uploaded archive root layout.
-          # This ZIP has project files at root, while performance.patch includes subaru_new_ui/.
-          PATCH_STRIP=""
-          for strip in 2 1; do
-            if patch --dry-run --batch --forward -p"$strip" -d extracted < performance.patch >/tmp/subaru-patch-check.log 2>&1; then
-              PATCH_STRIP="$strip"
-              break
-            fi
-          done
-          if test -n "$PATCH_STRIP"; then
-            patch --batch --forward -p"$PATCH_STRIP" -d extracted < performance.patch
-            echo "Validated 60 FPS/runtime patch applied with -p$PATCH_STRIP."
-          else
-            echo "::warning::Performance patch did not match this source tree; inspecting the exact source context."
-            cat /tmp/subaru-patch-check.log || true
-          fi
-          ENGINE_FILE="extracted/src/engine/useHeadUnitEngine.ts"
-          if test -f "$ENGINE_FILE"; then
-            echo "Engine file and current UI commit gate:"
-            grep -n -C 5 -E 'lastUiCommitRef|setTempBarAnimKey|32ms|30fps|60 ?Hz|16\\.67' "$ENGINE_FILE" || true
-          else
-            echo "::error::Uploaded dashboard engine file is missing."
-            exit 1
-          fi
-          if grep -Eq "now - lastUiCommitRef\\.current >= 16(\\.67)?" "$ENGINE_FILE"; then
-            echo "Verified 60 FPS UI commit cadence in uploaded engine."
-          else
-            echo "::error::The uploaded engine is missing the required 60 FPS UI commit cadence."
-            exit 1
-          fi
+          # Apply the 60 Hz engine changes directly to the current uploaded source.
+          # The archived performance.patch targets an older source layout/context.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          engine = Path("extracted/src/engine/useHeadUnitEngine.ts")
+          if not engine.is_file():
+              raise SystemExit(f"Missing dashboard engine: {engine}")
+          source = engine.read_text()
+          boot = """    bootPhaseRef.current = 'sweep';
+              setBootPhase('sweep');
+              setTempBarAnimKey((k) => k + 1);
+              sweepStartRef.current = performance.now();"""
+          boot_fixed = """    bootPhaseRef.current = 'sweep';
+              setBootPhase('sweep');
+              setTempBarAnimKey((k) => k + 1);
+              // Start the sweep on the next available display frame.
+              lastUiCommitRef.current = 0;
+              sweepStartRef.current = performance.now();"""
+          if boot in source:
+              source = source.replace(boot, boot_fixed, 1)
+          gate = re.compile(r"if\s*\(\s*now\s*-\s*lastUiCommitRef\.current\s*>=\s*\d+(?:\.\d+)?\s*\)")
+          source, count = gate.subn("if (now - lastUiCommitRef.current >= 16.67)", source, count=1)
+          if count == 0 and not re.search(r"now\s*-\s*lastUiCommitRef\.current\s*>=\s*16(?:\.67)?", source):
+              raise SystemExit("Could not safely locate the UI commit throttle for the 60 Hz update.")
+          source = re.sub(r"// 9\. Gate React state commits[^\n]*", "// 9. Commit UI state at the 60 Hz display cadence during driving states.", source, count=1)
+          engine.write_text(source)
+          print("Applied and verified 60 Hz UI commit cadence in useHeadUnitEngine.ts")
+          PY
+          grep -n -C 2 -E "lastUiCommitRef.current >= 16\.67|lastUiCommitRef.current = 0" extracted/src/engine/useHeadUnitEngine.ts
           PACKAGE_FILE="$(find extracted -name package.json -type f -print -quit)"
           test -n "$PACKAGE_FILE"
           PROJECT_DIR="$(dirname "$PACKAGE_FILE")"
