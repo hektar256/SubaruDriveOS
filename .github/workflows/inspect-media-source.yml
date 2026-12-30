@@ -17,7 +17,7 @@ jobs:
           set -euo pipefail
           mkdir extracted
           unzip -q SubaruDriveOS-complete.zip -d extracted
-          find extracted -type f \\( -iname '*.tsx' -o -iname '*.ts' -o -iname '*.jsx' -o -iname '*.js' -o -iname '*.kt' -o -iname '*.java' -o -iname '*.xml' -o -iname 'package.json' \\) | grep -Ei 'media|music|audio|player|notification|bridge|context|theme|widget|package.json|MainActivity|Manifest' > selected.txt || true
+          find extracted -type f | grep -Ei '\\.(tsx|ts|jsx|js|kt|java|xml)$|package\\.json$' | grep -Ei 'media|music|audio|player|notification|bridge|context|theme|widget|package\\.json|MainActivity|Manifest' > selected.txt || true
           mkdir -p source-review
           while IFS= read -r f; do
             [ -f "$f" ] || continue
