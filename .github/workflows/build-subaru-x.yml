@@ -72,13 +72,27 @@ jobs:
               exit 1
             }
           done
-          # Apply the validated tracked performance patch to the selected source ZIP without
-          # modifying its visual assets, layout, or original uploaded archive.
-          if patch --dry-run --batch --forward -p1 -d extracted < performance.patch; then
-            patch --batch --forward -p1 -d extracted < performance.patch
-            echo "Validated performance patch applied."
+          # Apply the tracked runtime patch using the uploaded archive root layout.
+          # This ZIP has project files at root, while performance.patch includes subaru_new_ui/.
+          PATCH_STRIP=""
+          for strip in 2 1; do
+            if patch --dry-run --batch --forward -p"$strip" -d extracted < performance.patch >/tmp/subaru-patch-check.log 2>&1; then
+              PATCH_STRIP="$strip"
+              break
+            fi
+          done
+          if test -n "$PATCH_STRIP"; then
+            patch --batch --forward -p"$PATCH_STRIP" -d extracted < performance.patch
+            echo "Validated 60 FPS/runtime patch applied with -p$PATCH_STRIP."
           else
-            echo "::warning::Uploaded source layout differs from the older patch; preserving the uploaded source and continuing without applying incompatible edits."
+            echo "::warning::Performance patch did not match this source tree; verifying required runtime behavior."
+          fi
+          ENGINE_FILE="extracted/src/engine/useHeadUnitEngine.ts"
+          if test -f "$ENGINE_FILE" && grep -Eq "now - lastUiCommitRef\\.current >= 16(\\.67)?" "$ENGINE_FILE"; then
+            echo "Verified 60 FPS UI commit cadence in uploaded engine."
+          else
+            echo "::error::The uploaded engine is missing the required 60 FPS UI commit cadence."
+            exit 1
           fi
           PACKAGE_FILE="$(find extracted -name package.json -type f -print -quit)"
           test -n "$PACKAGE_FILE"
