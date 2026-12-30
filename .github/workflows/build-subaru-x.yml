@@ -225,15 +225,15 @@ jobs:
               raise SystemExit("Android app Gradle build file not found")
           source = build_file.read_text()
           if build_file.suffix == ".kts":
-              updated, count = re.subn(r"(?m)(\bversionCode\s*=\s*)\d+", r"\g<1>8", source, count=1)
-              updated, name_count = re.subn(r"""(?m)(\bversionName\s*=\s*)["'][^"']*["']""", r'\g<1>"1.0.8"', updated, count=1)
+              updated, count = re.subn(r"(?m)(\bversionCode\s*=\s*)\d+", r"\g<1>9", source, count=1)
+              updated, name_count = re.subn(r"""(?m)(\bversionName\s*=\s*)["'][^"']*["']""", r'\g<1>"1.0.9"', updated, count=1)
           else:
-              updated, count = re.subn(r"(?m)(\bversionCode\s+)\d+", r"\g<1>8", source, count=1)
-              updated, name_count = re.subn(r"""(?m)(\bversionName\s+)["'][^"']*["']""", r'\g<1>"1.0.8"', updated, count=1)
+              updated, count = re.subn(r"(?m)(\bversionCode\s+)\d+", r"\g<1>9", source, count=1)
+              updated, name_count = re.subn(r"""(?m)(\bversionName\s+)["'][^"']*["']""", r'\g<1>"1.0.9"', updated, count=1)
           if count != 1:
               raise SystemExit("Could not safely locate versionCode in " + str(build_file))
           build_file.write_text(updated)
-          print("Set versionCode=8; versionName=1.0.8 in " + str(build_file))
+          print("Set versionCode=8; versionName=1.0.9 in " + str(build_file))
           PY
 
       - name: Build debug APK (permanent signing deferred)
@@ -250,7 +250,7 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee apk-metadata.txt
           grep -q "package: name='com.subaruimpreza.headunit'" apk-metadata.txt
           grep -q "application-label:'SubaruDriveOS X'" apk-metadata.txt
-          grep -q "versionCode='8'" apk-metadata.txt
+          grep -q "versionCode='9'" apk-metadata.txt
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk"
           sha256sum "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk" | tee "$GITHUB_WORKSPACE/output/SHA256SUMS.txt"
