@@ -85,10 +85,18 @@ jobs:
             patch --batch --forward -p"$PATCH_STRIP" -d extracted < performance.patch
             echo "Validated 60 FPS/runtime patch applied with -p$PATCH_STRIP."
           else
-            echo "::warning::Performance patch did not match this source tree; verifying required runtime behavior."
+            echo "::warning::Performance patch did not match this source tree; inspecting the exact source context."
+            cat /tmp/subaru-patch-check.log || true
           fi
           ENGINE_FILE="extracted/src/engine/useHeadUnitEngine.ts"
-          if test -f "$ENGINE_FILE" && grep -Eq "now - lastUiCommitRef\\.current >= 16(\\.67)?" "$ENGINE_FILE"; then
+          if test -f "$ENGINE_FILE"; then
+            echo "Engine file and current UI commit gate:"
+            grep -n -C 5 -E 'lastUiCommitRef|setTempBarAnimKey|32ms|30fps|60 ?Hz|16\\.67' "$ENGINE_FILE" || true
+          else
+            echo "::error::Uploaded dashboard engine file is missing."
+            exit 1
+          fi
+          if grep -Eq "now - lastUiCommitRef\\.current >= 16(\\.67)?" "$ENGINE_FILE"; then
             echo "Verified 60 FPS UI commit cadence in uploaded engine."
           else
             echo "::error::The uploaded engine is missing the required 60 FPS UI commit cadence."
