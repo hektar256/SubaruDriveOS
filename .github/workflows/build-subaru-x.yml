@@ -33,7 +33,10 @@ jobs:
           set -euo pipefail
           mkdir -p extracted
           # Prefer the freshly uploaded unnumbered archive; fall back to the newest numbered archive.
-          if test -s "SubaruDriveOS-complete.zip"; then
+          # The logo-enabled archive must win over the older plain UI archive.
+          if test -s "SubaruDriveOS-complete-with-logo.zip"; then
+            COMPLETE_ZIP="SubaruDriveOS-complete-with-logo.zip"
+          elif test -s "SubaruDriveOS-complete.zip"; then
             COMPLETE_ZIP="SubaruDriveOS-complete.zip"
           else
             COMPLETE_ZIP="$(find . -maxdepth 1 -type f -name 'SubaruDriveOS-complete([0-9]*).zip' -printf '%f\n' | sort -V | tail -n 1)"
@@ -44,6 +47,16 @@ jobs:
           fi
           echo "Using the latest complete UI project ZIP: $COMPLETE_ZIP"
           unzip -q "$COMPLETE_ZIP" -d extracted
+          # Remove adaptive-icon XML that would override the supplied logo PNGs on Android 8+.
+          # The density-specific PNGs are the authoritative launcher artwork.
+          find extracted -path '*/mipmap-anydpi-v26/ic_launcher.xml' -delete
+          find extracted -path '*/mipmap-anydpi-v26/ic_launcher_round.xml' -delete
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            test -s "extracted/android/app/src/main/res/mipmap-$density/ic_launcher.png" || {
+              echo "::error::Missing uploaded Subaru launcher logo for $density"
+              exit 1
+            }
+          done
           # Apply the validated tracked performance patch to the selected source ZIP without
           # modifying its visual assets, layout, or original uploaded archive.
           if patch --dry-run --batch --forward -p1 -d extracted < performance.patch; then
@@ -250,6 +263,11 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee apk-metadata.txt
           grep -q "package: name='com.subaruimpreza.headunit'" apk-metadata.txt
           grep -q "application-label:'SubaruDriveOS X'" apk-metadata.txt
+          if grep -Eq "application-icon-[^:]*:'res/mipmap-anydpi-v26/ic_launcher" apk-metadata.txt; then
+            echo "::error::APK is still using the adaptive default icon instead of the supplied Subaru logo."
+            exit 1
+          fi
+          grep -Eq "application-icon-[^:]*:'res/mipmap-(mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)/ic_launcher.png'" apk-metadata.txt
           grep -q "versionCode='9'" apk-metadata.txt
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk"
