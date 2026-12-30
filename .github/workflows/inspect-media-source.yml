@@ -1,0 +1,33 @@
+name: Inspect Subaru media widget source
+on:
+  push:
+    paths:
+      - '.github/workflows/inspect-media-source.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract latest uploaded project and collect media source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir extracted
+          unzip -q SubaruDriveOS-complete.zip -d extracted
+          find extracted -type f \\( -iname '*.tsx' -o -iname '*.ts' -o -iname '*.jsx' -o -iname '*.js' -o -iname '*.kt' -o -iname '*.java' -o -iname '*.xml' -o -iname 'package.json' \\) | grep -Ei 'media|music|audio|player|notification|bridge|context|theme|widget|package.json|MainActivity|Manifest' > selected.txt || true
+          mkdir -p source-review
+          while IFS= read -r f; do
+            [ -f "$f" ] || continue
+            mkdir -p "source-review/$(dirname "$f")"
+            cp "$f" "source-review/$f"
+          done < selected.txt
+          cp selected.txt source-review/
+          zip -qr media-source-review.zip source-review
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SubaruDriveOS-media-source-review
+          path: media-source-review.zip
+          if-no-files-found: error
