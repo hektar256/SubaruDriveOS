@@ -119,6 +119,12 @@ s = s.replace(page_anchor, page_anchor + '\n                promptNotificationAc
 callback_anchor = '''    private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
+        pushConnectivityUpdate()
+        startGpsUpdatesIfPermitted()
+        if (systemHelper.hasRecordAudioPermission() && lastIsMusicActive) {
+            startGlobalVisualizer()
+        }
+        promptNotificationAccessIfNeeded()
     }'''
 callback_replacement = '''    private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
