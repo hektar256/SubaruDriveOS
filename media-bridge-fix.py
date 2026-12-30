@@ -124,11 +124,15 @@ callback_anchor = '''    private val permissionLauncher = registerForActivityRes
         if (systemHelper.hasRecordAudioPermission() && lastIsMusicActive) {
             startGlobalVisualizer()
         }
-        promptNotificationAccessIfNeeded()
     }'''
 callback_replacement = '''    private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
+        pushConnectivityUpdate()
+        startGpsUpdatesIfPermitted()
+        if (systemHelper.hasRecordAudioPermission() && lastIsMusicActive) {
+            startGlobalVisualizer()
+        }
         promptNotificationAccessIfNeeded()
     }'''
 if s.count(callback_anchor) != 1:
