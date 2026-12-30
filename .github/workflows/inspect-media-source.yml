@@ -11,16 +11,18 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - name: Extract latest uploaded project and collect media source
+      - name: Extract uploaded project and collect source
         shell: bash
         run: |
           set -euo pipefail
           mkdir extracted
           unzip -q SubaruDriveOS-complete.zip -d extracted
-          find extracted -type f | grep -Ei '\\.(tsx|ts|jsx|js|kt|java|xml)$|package\\.json$' | grep -Ei 'media|music|audio|player|notification|bridge|context|theme|widget|package\\.json|MainActivity|Manifest' > selected.txt || true
+          echo "Archive root:"
+          find extracted -maxdepth 3 -type f | head -80
           mkdir -p source-review
+          find extracted -type f | grep -Ei '\\.(tsx|ts|jsx|js|kt|java|xml|json)$' > selected.txt || true
+          test -s selected.txt
           while IFS= read -r f; do
-            [ -f "$f" ] || continue
             mkdir -p "source-review/$(dirname "$f")"
             cp "$f" "source-review/$f"
           done < selected.txt
