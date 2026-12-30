@@ -100,3 +100,16 @@ w = w.replace(anchor, replacement)
 web.write_text(w)
 
 print("Applied queued native media metadata delivery and transient-empty-state protection.")
+
+# Temporary deep-inspection diagnostics: print the exact media bridge sources
+# from the selected ZIP so service registration and React mapping can be checked.
+for rel in [
+    "android/app/src/main/AndroidManifest.xml",
+    "android/app/src/main/java/com/subaruimpreza/headunit/MediaNotificationListener.kt",
+    "android/app/src/main/java/com/subaruimpreza/headunit/MainActivity.kt",
+    "src/engine/MediaPlaybackContext.tsx",
+    "src/components/NowPlayingWidget.tsx",
+]:
+    p = root / rel
+    print("\\n===== DEEP MEDIA INSPECTION: " + rel + " =====")
+    print(p.read_text() if p.is_file() else "MISSING FILE")
