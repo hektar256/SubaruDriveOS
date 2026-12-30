@@ -233,7 +233,7 @@ jobs:
           if count != 1:
               raise SystemExit("Could not safely locate versionCode in " + str(build_file))
           build_file.write_text(updated)
-          print("Set versionCode=8; versionName=1.0.9 in " + str(build_file))
+          print("Set versionCode=9; versionName=1.0.9 in " + str(build_file))
           PY
 
       - name: Build debug APK (permanent signing deferred)
