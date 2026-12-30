@@ -296,7 +296,7 @@ jobs:
             echo "::error::APK is still using the adaptive default icon instead of the supplied Subaru logo."
             exit 1
           fi
-          grep -Eq "application-icon-[^:]*:'res/mipmap-(mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)/ic_launcher.png'" apk-metadata.txt
+          grep -Eq "application-icon-[^:]*:'res/mipmap-(mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)(-v[0-9]+)?/ic_launcher.png'" apk-metadata.txt
           grep -q "versionCode='10'" apk-metadata.txt
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/SubaruDriveOS-X-debug.apk"
